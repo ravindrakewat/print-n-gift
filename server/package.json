@@ -1,0 +1,47 @@
+{
+  "name": "print-n-gift-server",
+  "version": "1.0.0",
+  "description": "Print-N-Gift e-commerce API",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "test:watch": "node --test --watch \"test/**/*.test.js\"",
+    "create:admin": "node src/utils/createAdmin.js",
+    "legacy:auth": "node src/utils/testPhase2Auth.js",
+    "legacy:catalog": "node src/utils/testPhase3Catalog.js",
+    "legacy:cart": "node src/utils/testPhase5CartWishlist.js",
+    "legacy:phase6": "node src/utils/testPhase6CheckoutPayment.js",
+    "legacy:phase7": "node src/utils/testPhase7Admin.js",
+    "legacy:phase8": "node src/utils/testPhase8CustomerExperience.js",
+    "legacy:phase9": "node src/utils/testPhase9Fulfillment.js",
+    "legacy:remediation": "node src/utils/testRemediationPhaseA.js",
+    "legacy:phaseB": "node src/utils/testRemediationPhaseB.js",
+    "legacy:auth-shop": "node src/utils/testAuthShopFix.js",
+    "recalc:ratings": "node src/utils/recalculateRatings.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.7.4",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.2.0",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.3.1",
+    "nodemailer": "^6.9.16",
+    "pdfkit": "^0.20.2",
+    "razorpay": "^2.9.8"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^10.4.3",
+    "nodemon": "^3.1.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="No image">
+  <rect width="400" height="400" fill="#f2eee8"/>
+  <g transform="translate(140 132)" fill="none" stroke="#b9b3c4" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="10" y="44" width="100" height="84" rx="8"/>
+    <rect x="0" y="24" width="120" height="24" rx="6"/>
+    <path d="M60 24v104"/>
+    <path d="M60 24c-8-18-32-24-36-10-4 12 18 12 36 10zm0 0c8-18 32-24 36-10 4 12-18 12-36 10z"/>
+  </g>
+</svg>
