@@ -69,16 +69,19 @@ const gracefulShutdown = async (signal) => {
 // ─────────────────────────────────────────────────────────────
 // Start server
 // ─────────────────────────────────────────────────────────────
+// Open the port straight away (on all interfaces) so hosts such as Render detect it while the
+// database connects. Mongoose queues queries until the connection is ready; if it cannot
+// connect, the process exits as before.
+server = app.listen(PORT, '0.0.0.0', () => {
+  console.log(`[Server] Print-N-Gift API listening in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+});
+
 connectDB()
   .then(() => {
     startOrderExpirySweeper();
-    server = app.listen(PORT, () => {
-      console.log(
-        `[Server] Print-N-Gift API running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`
-      );
-    });
+    console.log('[Server] Ready.');
   })
-  .catch((err) => {
+  .catch(() => {
     // db.js already logs the error; just ensure process exits
     process.exit(1);
   });
