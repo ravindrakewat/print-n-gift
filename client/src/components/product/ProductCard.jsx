@@ -1,17 +1,19 @@
 import React, { memo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShoppingBag, Check } from 'lucide-react';
+import { Heart, ClipboardList, Check } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { getProductImage, getProductAltImage, handleImageError } from '../../utils/imageUtils';
 import { discountPercent } from '../../utils/format';
 import { Price, Rating } from '../ui';
+import { t, useT } from '../../i18n';
 
 /**
  * Product tile used across listings. The whole card links to the product; the wishlist
- * and add-to-cart buttons sit above that link so they remain separately clickable.
+ * and add-to-quote-list buttons sit above that link so they remain separately clickable.
  */
 const ProductCard = ({ product, priority = false }) => {
+  useT(); // memoised card: re-render when the language changes
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const [adding, setAdding] = useState(false);
@@ -59,10 +61,10 @@ const ProductCard = ({ product, priority = false }) => {
         {altImage && <img className="alt-img" src={altImage} alt="" loading="lazy" decoding="async" width="600" height="600" onError={(e) => e.currentTarget.remove()} />}
         <div className="pcard-badges">
           {off >= 5 && <span className="badge badge-emerald">{off}% off</span>}
-          {product.isFeatured && <span className="badge badge-gold">Bestseller</span>}
-          {lowStock && <span className="badge badge-warning">Only a few left</span>}
+          {product.isFeatured && <span className="badge badge-gold">{t("Bestseller")}</span>}
+          {lowStock && <span className="badge badge-warning">{t("Only a few left")}</span>}
         </div>
-        {soldOut && <div className="pcard-soldout">Sold out</div>}
+        {soldOut && <div className="pcard-soldout">{t("Currently unavailable")}</div>}
       </div>
 
       <button
@@ -78,21 +80,22 @@ const ProductCard = ({ product, priority = false }) => {
       <div className="pcard-body">
         {product.category?.name && <span className="pcard-category">{product.category.name}</span>}
         <h3 className="pcard-title">
-          <Link to={href}>{product.name}</Link>
+          <Link to={href}>{t(product.name)}</Link>
         </h3>
-        {product.shortDescription && <p className="pcard-desc text-sm muted clamp-2">{product.shortDescription}</p>}
-        <Rating value={product.averageRating} count={product.reviewCount} size={13} />
+        {product.shortDescription && <p className="pcard-desc text-sm muted clamp-2">{t(product.shortDescription)}</p>}
+        {product.reviewCount > 0 && <Rating value={product.averageRating} count={product.reviewCount} size={13} />}
         <div className="pcard-footer">
-          <Price price={price} mrp={mrp} showOff={false} />
+          <Price price={price} mrp={mrp} showOff={false} from unit={product.priceUnit} />
           <button
             type="button"
             className={`btn btn-sm ${added ? 'btn-gold' : 'btn-primary'} pcard-add`}
             onClick={handleAdd}
             disabled={soldOut || adding}
-            aria-label={soldOut ? `${product.name} is sold out` : `Add ${product.name} to cart`}
+            aria-label={soldOut ? `${product.name} is currently unavailable` : `Add ${product.name} to your quote list`}
+            title={t("Add to quote list")}
           >
-            {adding ? <span className="spinner" aria-hidden="true" /> : added ? <Check size={15} /> : <ShoppingBag size={15} />}
-            {soldOut ? 'Sold out' : added ? 'Added' : 'Add'}
+            {adding ? <span className="spinner" aria-hidden="true" /> : added ? <Check size={15} /> : <ClipboardList size={15} />}
+            <span>{t(soldOut ? 'Unavailable' : added ? 'Added' : 'Add to quote')}</span>
           </button>
         </div>
       </div>

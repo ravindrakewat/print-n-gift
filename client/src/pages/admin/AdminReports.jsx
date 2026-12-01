@@ -4,6 +4,7 @@ import adminService from '../../services/adminService';
 import { PageHeader, Panel, StatCard, Toolbar, DataTable } from '../../components/admin/AdminUI';
 import { ErrorState, StatusBadge } from '../../components/ui';
 import { errorMessage, formatINR } from '../../utils/format';
+import { t } from '../../i18n';
 
 const iso = (d) => d.toISOString().slice(0, 10);
 const PRESETS = [
@@ -55,8 +56,8 @@ const AdminReports = () => {
   return (
     <>
       <PageHeader
-        title="Reports"
-        description="Sales from placed orders, excluding cancelled, unpaid and refunded ones."
+        title={t("Reports")}
+        description={t("Sales from placed orders, excluding cancelled, unpaid and refunded ones.")}
         actions={
           sales && (
             <button
@@ -80,38 +81,38 @@ const AdminReports = () => {
                 ])
               }
             >
-              <Download size={15} /> Export CSV
+              <Download size={15} /> {t("Export CSV")}
             </button>
           )
         }
       />
       <Toolbar>
-        <div className="chip-row" role="group" aria-label="Date presets">
+        <div className="chip-row" role="group" aria-label={t("Date presets")}>
           {PRESETS.map(([d, label]) => (
             <button key={d} type="button" className="chip" onClick={() => preset(d)}>
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
         <label className="row text-sm" style={{ gap: 6 }}>
-          From
+          {t("From")}
           <input className="input input-sm" type="date" value={range.from} max={range.to} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} style={{ width: 'auto' }} />
         </label>
         <label className="row text-sm" style={{ gap: 6 }}>
-          To
+          {t("To")}
           <input className="input input-sm" type="date" value={range.to} min={range.from} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} style={{ width: 'auto' }} />
         </label>
       </Toolbar>
 
       <div className="stat-grid">
-        <StatCard label="Net sales" value={formatINR(s.netSales)} hint="What customers paid, incl. delivery & tax" loading={loading} />
-        <StatCard label="Orders" value={s.totalOrders} loading={loading} />
-        <StatCard label="Average order" value={formatINR(s.averageOrderValue)} loading={loading} />
-        <StatCard label="Discounts given" value={formatINR(s.discount)} loading={loading} tone="gold" />
+        <StatCard label={t("Net sales")} value={formatINR(s.netSales)} hint={t("What customers paid, incl. delivery & tax")} loading={loading} />
+        <StatCard label={t("Orders")} value={s.totalOrders} loading={loading} />
+        <StatCard label={t("Average order")} value={formatINR(s.averageOrderValue)} loading={loading} />
+        <StatCard label={t("Discounts given")} value={formatINR(s.discount)} loading={loading} tone="gold" />
       </div>
 
       <div className="admin-grid-2">
-        <Panel title="Top products" padded={false}>
+        <Panel title={t("Top products")} padded={false}>
           <DataTable
             loading={loading}
             rows={(s.topProducts || []).map((p, i) => ({ ...p, _id: p._id || i }))}
@@ -124,17 +125,17 @@ const AdminReports = () => {
           />
         </Panel>
         <div>
-          <Panel title="Breakdown">
+          <Panel title={t("Breakdown")}>
             <dl className="kv">
-              <dt>Gross sales</dt>
+              <dt>{t("Gross sales")}</dt>
               <dd>{formatINR(s.grossSales)}</dd>
-              <dt>Discounts</dt>
+              <dt>{t("Discounts")}</dt>
               <dd>−{formatINR(s.discount)}</dd>
-              <dt>Delivery charges</dt>
+              <dt>{t("Delivery charges")}</dt>
               <dd>{formatINR(s.shipping)}</dd>
-              <dt>Tax</dt>
+              <dt>{t("Tax")}</dt>
               <dd>{formatINR(s.tax)}</dd>
-              <dt>Net sales</dt>
+              <dt>{t("Net sales")}</dt>
               <dd>{formatINR(s.netSales)}</dd>
             </dl>
             {(s.byPaymentMethod || []).length > 0 && (
@@ -150,17 +151,17 @@ const AdminReports = () => {
               </ul>
             )}
           </Panel>
-          <Panel title="Stock">
+          <Panel title={t("Stock")}>
             {inventory ? (
               <>
                 <dl className="kv">
-                  <dt>Products</dt>
+                  <dt>{t("Products")}</dt>
                   <dd>{inventory.totalProducts}</dd>
-                  <dt>In stock</dt>
+                  <dt>{t("In stock")}</dt>
                   <dd>{inventory.inStock}</dd>
-                  <dt>Low stock</dt>
+                  <dt>{t("Low stock")}</dt>
                   <dd>{inventory.lowStock}</dd>
-                  <dt>Out of stock</dt>
+                  <dt>{t("Out of stock")}</dt>
                   <dd>{inventory.outOfStock}</dd>
                 </dl>
                 {inventory.topLowStock?.length > 0 && (

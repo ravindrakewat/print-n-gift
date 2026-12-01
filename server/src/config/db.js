@@ -29,7 +29,7 @@ const connectDB = async () => {
     const dbName = process.env.MONGO_DB_NAME || 'print_n_gift_db';
     const conn = await mongoose.connect(uri, {
       dbName,
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 15000,
     });
     // Never log the host in a way that reveals credentials
     const safeHost = conn.connection.host ? conn.connection.host.split('.')[0] + '.***' : 'connected';
@@ -50,6 +50,21 @@ const connectDB = async () => {
 
     if (isProd) {
       console.error('[Database Error] Production startup cannot continue without a database connection. Exiting.');
+      process.exit(1);
+    }
+
+    // A real database is configured but unreachable: stop with a clear message instead of
+    // quietly running on an empty in-memory database (which looks like "all data is gone").
+    if (process.env.MONGO_URI && process.env.ALLOW_MEMORY_DB !== 'true') {
+      console.error('');
+      console.error('[Database Error] Could not reach the database in MONGO_URI.');
+      if (/mongodb\+srv:|mongodb\.net/i.test(uri)) {
+        console.error('  Most likely your internet IP is not allowed in MongoDB Atlas.');
+        console.error('  Fix: cloud.mongodb.com → your project → Security → IP Access List → + Add IP Address');
+        console.error('       → "Allow access from anywhere" (0.0.0.0/0) → Confirm, wait until Active, then restart.');
+      }
+      console.error('  (To use a temporary empty test database instead, set ALLOW_MEMORY_DB=true in server/.env.)');
+      console.error('');
       process.exit(1);
     }
 

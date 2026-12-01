@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ShoppingBag, Gift } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { Send, Gift } from 'lucide-react';
 import { productService } from '../services/productService';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
@@ -9,12 +9,17 @@ import { usePageTitle } from '../hooks/useCategories';
 import { getProductGallery } from '../utils/imageUtils';
 import { errorMessage } from '../utils/format';
 import Breadcrumbs from '../components/layout/Breadcrumbs';
+import { useQuickEnquiry } from '../components/enquiry/QuickEnquiry';
+import { WhatsAppIcon } from '../components/common/WhatsAppButton';
+import { track, trackContact } from '../utils/tracking';
+import { whatsappLink, productEnquiryMessage } from '../utils/enquiry';
 import ProductGallery from '../components/product/detail/ProductGallery';
 import BuyBox from '../components/product/detail/BuyBox';
 import ProductInfo from '../components/product/detail/ProductInfo';
 import ProductReviews from '../components/product/detail/ProductReviews';
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard';
 import { Price, EmptyState, ErrorState, Skeleton } from '../components/ui';
+import { t } from '../i18n';
 
 // Optional, admin-configured showcase section: loaded only when a product uses it.
 const ProductPromoSlider = lazy(() => import('../components/product/ProductPromoSlider'));
@@ -39,10 +44,10 @@ const ProductDetailsSkeleton = () => (
 const ProductDetails = () => {
   const { slug, id } = useParams();
   const identifier = slug || id;
-  const navigate = useNavigate();
   const { addToCart, loading: cartBusy } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const settings = useStoreSettings();
+  const quick = useQuickEnquiry();
 
   const [product, setProduct] = useState(null);
   const [status, setStatus] = useState('loading');
@@ -84,6 +89,11 @@ const ProductDetails = () => {
     if (content) tag.content = content;
   }, [product]);
 
+  // Tell Meta which product was viewed (for ad optimisation and retargeting).
+  useEffect(() => {
+    if (product) track('ViewContent', { content_ids: [product._id], content_name: product.name, content_type: 'product', value: product.sellingPrice, currency: 'INR' });
+  }, [product?._id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Related products from the same category.
   useEffect(() => {
     if (!product?.category?.slug) return;
@@ -115,9 +125,9 @@ const ProductDetails = () => {
       <div className="container page">
         <EmptyState
           icon={Gift}
-          title="We couldn’t find that product"
-          message="It may have sold out for the season or moved. Have a look at what’s fresh today."
-          action={<Link to="/shop" className="btn btn-primary">Browse all products</Link>}
+          title={t("We couldn’t find that product")}
+          message="It may have been removed or renamed. Browse our other personalised gifts, or send us an enquiry for something custom."
+          action={<Link to="/shop" className="btn btn-primary">{t("Browse all products")}</Link>}
         />
       </div>
     );
@@ -130,13 +140,11 @@ const ProductDetails = () => {
     );
   }
 
-  const soldOut = product.stockStatus === 'OUT_OF_STOCK';
   const liked = isInWishlist(product._id);
-  const add = (qty) => addToCart(product, qty);
-  const buyNow = async (qty) => {
-    await addToCart(product, qty);
-    navigate('/checkout');
-  };
+  // The quote list holds up to 99 of an item; the exact quantity is set on the enquiry form.
+  const add = (qty) => addToCart(product, Math.min(99, qty));
+  const quickQuote = (qty) => quick.open({ product, quantity: qty, title: 'Get a free quote' });
+  const wa = whatsappLink(settings.whatsappNumber, productEnquiryMessage(product, 1));
 
   return (
     <>
@@ -159,7 +167,7 @@ const ProductDetails = () => {
             busy={cartBusy}
             onToggleWishlist={() => toggleWishlist(product)}
             onAdd={add}
-            onBuyNow={buyNow}
+            onQuickQuote={quickQuote}
           />
         </div>
 
@@ -179,14 +187,14 @@ const ProductDetails = () => {
           <section className="section" aria-labelledby="related-heading">
             <div className="section-head">
               <div className="stack">
-                <span className="eyebrow">You may also like</span>
+                <span className="eyebrow">{t("You may also like")}</span>
                 <h2 id="related-heading" className="h1">
                   More from {product.category?.name || 'our store'}
                 </h2>
               </div>
               {product.category?.slug && (
                 <Link to={`/category/${product.category.slug}`} className="link">
-                  View all
+                  {t("View all")}
                 </Link>
               )}
             </div>
@@ -201,12 +209,19 @@ const ProductDetails = () => {
 
       <div className={`pdp-sticky ${showSticky ? 'is-visible' : ''}`} aria-hidden={!showSticky}>
         <div className="pdp-sticky-info">
-          <p className="truncate pdp-sticky-name">{product.name}</p>
-          <Price price={product.sellingPrice} mrp={product.mrp} size="sm" showOff={false} />
+          <p className="truncate pdp-sticky-name">{t(product.name)}</p>
+          <Price price={product.sellingPrice} mrp={product.mrp} size="sm" showOff={false} from unit={product.priceUnit} />
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => add(1)} disabled={soldOut || cartBusy} tabIndex={showSticky ? 0 : -1}>
-          <ShoppingBag size={16} /> {soldOut ? 'Sold out' : 'Add to cart'}
-        </button>
+        <div className="row" style={{ gap: 8, flex: 'none' }}>
+          {wa && (
+            <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-icon btn-whatsapp" aria-label={t("Chat on WhatsApp")} tabIndex={showSticky ? 0 : -1} onClick={() => trackContact('whatsapp')}>
+              <WhatsAppIcon size={18} />
+            </a>
+          )}
+          <button type="button" className="btn btn-primary" onClick={() => quickQuote(1)} tabIndex={showSticky ? 0 : -1}>
+            <Send size={16} /> {t("Get a quote")}
+          </button>
+        </div>
       </div>
     </>
   );

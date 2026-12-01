@@ -218,7 +218,10 @@ const handleWebhook = async (rawBody, signatureHeader, eventPayload, eventIdHead
   const razorpayOrderId = paymentEntity.order_id || orderEntity.id;
   let result = { status: 'ignored', eventType };
 
-  if (razorpayOrderId && typeof razorpayOrderId === 'string') {
+  if (eventType.startsWith('payment_link.')) {
+    // Payment links sent from an enquiry (lazy require: enquiryPaymentService imports this file).
+    result = await require('./enquiryPaymentService').handlePaymentLinkWebhook(eventType, payload);
+  } else if (razorpayOrderId && typeof razorpayOrderId === 'string') {
     const order = await Order.findOne({ razorpayOrderId });
     const payment = await Payment.findOne({ providerOrderId: razorpayOrderId });
 
@@ -273,6 +276,8 @@ const setRazorpayClientForTests = (client) => {
 };
 
 module.exports = {
+  hasRazorpayCredentials,
+  getRazorpay,
   setRazorpayClientForTests,
   createRazorpayOrder,
   retryRazorpayPayment,

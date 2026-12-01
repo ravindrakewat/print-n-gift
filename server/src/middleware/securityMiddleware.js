@@ -38,6 +38,16 @@ const authLimiter = rateLimit({
   message: limitMessage('Too many authentication attempts. Please try again after 15 minutes.'),
 });
 
+/** Public enquiry form: generous for real customers, but stops a script from flooding the inbox. */
+const enquiryLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: intFromEnv('ENQUIRY_RATE_LIMIT_MAX', isProduction ? 15 : 200),
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => isTest,
+  message: limitMessage('You have sent several enquiries in a short time. Please try again later or contact us on WhatsApp.'),
+});
+
 const helmetMiddleware = helmet({
   // The API serves JSON and PDFs only; allow the storefront (another origin) to embed invoice PDFs.
   crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -47,4 +57,5 @@ module.exports = {
   helmetMiddleware,
   apiLimiter,
   authLimiter,
+  enquiryLimiter,
 };

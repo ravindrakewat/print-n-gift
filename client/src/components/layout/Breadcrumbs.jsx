@@ -1,15 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
+import { t } from '../../i18n';
 
 /** items: [{ label, link? }]. The last item is the current page. Render inside a container. */
 const Breadcrumbs = ({ items = [] }) => {
   if (!items.length) return null;
   return (
-    <nav aria-label="Breadcrumb">
+    <nav aria-label={t("Breadcrumb")}>
       <ol className="breadcrumbs" style={{ listStyle: 'none', margin: 0 }}>
         <li>
-          <Link to="/">Home</Link>
+          <Link to="/">{t("Home")}</Link>
         </li>
         {items.map((item, i) => {
           const last = i === items.length - 1;

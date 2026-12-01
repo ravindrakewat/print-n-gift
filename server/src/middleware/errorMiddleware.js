@@ -6,6 +6,8 @@ const notFound = (req, res, next) => {
 
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
+  // Never let a browser or CDN keep an error (public routes set cache headers up front).
+  if (!res.headersSent) res.set('Cache-Control', 'no-store');
   const isProduction = process.env.NODE_ENV === 'production';
   let statusCode = err.statusCode || err.status || 500;
   let message = err.message || 'Internal Server Error';

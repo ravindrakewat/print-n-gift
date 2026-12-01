@@ -25,6 +25,7 @@ const shippingRoutes = require('./routes/shippingRoutes');
 const bannerRoutes = require('./routes/bannerRoutes');
 const mediaRoutes = require('./routes/mediaRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
+const enquiryRoutes = require('./routes/enquiryRoutes');
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -106,6 +107,16 @@ const keepRawBody = (req, res, buf) => {
 const largeJson = express.json({ limit: process.env.ADMIN_UPLOAD_LIMIT || '15mb', verify: keepRawBody });
 const largeBodyPaths = ['/api/products', '/api/categories', '/api/admin/banners', '/api/admin/settings'];
 app.use(largeBodyPaths, (req, res, next) => (['POST', 'PATCH', 'PUT'].includes(req.method) ? largeJson(req, res, next) : next()));
+// Enquiries may carry up to five reference images (each at most 2 MB after decoding).
+const enquiryJson = express.json({ limit: '14mb' });
+app.post('/api/enquiries', (req, res, next) => enquiryJson(req, res, next));
+// Installation photos (one image of at most 2 MB per request).
+const photoJson = express.json({ limit: '4mb' });
+app.post(/^\/api\/admin\/enquiries\/[^/]+\/work\/photos$/, (req, res, next) => photoJson(req, res, next));
+// Reviews may carry up to four customer photos (each at most 2 MB). New reviews are posted under
+// /api/products (already large); edits go to /api/reviews/:id.
+const reviewJson = express.json({ limit: '12mb' });
+app.patch(/^\/api\/reviews\/[^/]+$/, (req, res, next) => reviewJson(req, res, next));
 app.use(express.json({ limit: '1mb', verify: keepRawBody }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(cookieParser());
@@ -160,6 +171,7 @@ app.use('/api/shipping', shippingRoutes);
 app.use('/api/banners', bannerRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/enquiries', enquiryRoutes);
 
 // ─── Errors ──────────────────────────────────────────────────
 app.use(notFound);

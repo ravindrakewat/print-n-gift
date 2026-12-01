@@ -45,6 +45,6 @@ export const useCategories = () => {
 /** Set document.title consistently. */
 export const usePageTitle = (title) => {
   useEffect(() => {
-    document.title = title ? `${title} | Print-N-Gift` : 'Print-N-Gift | Personalised Prints & Gifts';
+    document.title = title ? `${title} | Print-N-Gift` : 'Print-N-Gift | Prints, Gifts & Signage';
   }, [title]);
 };

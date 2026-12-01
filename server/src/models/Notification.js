@@ -22,6 +22,7 @@ const notificationSchema = new mongoose.Schema(
         'COUPON',
         'PROMOTION',
         'SYSTEM',
+        'ENQUIRY_UPDATE',
         'order',
         'system',
         'promotion',

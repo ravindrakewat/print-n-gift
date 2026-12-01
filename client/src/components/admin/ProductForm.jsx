@@ -4,6 +4,7 @@ import { categoryService } from '../../services/categoryService';
 import { Field } from '../ui';
 import { Panel } from './AdminUI';
 import { discountPercent } from '../../utils/format';
+import { t } from '../../i18n';
 
 const slugify = (s) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 const lines = (arr) => (Array.isArray(arr) ? arr.join('\n') : '');
@@ -41,13 +42,15 @@ const toForm = (p = {}) => ({
   description: p.description || '',
   mrp: p.mrp ?? '',
   sellingPrice: p.sellingPrice ?? '',
+  priceUnit: p.priceUnit || 'PIECE',
   costPrice: p.costPrice ?? '',
   hsnCode: p.hsnCode || '',
   gstRate: p.gstRate ?? 0,
   taxInclusive: p.taxInclusive !== false,
   stockQuantity: p.stockQuantity ?? 10,
   lowStockThreshold: p.lowStockThreshold ?? 5,
-  trackInventory: p.trackInventory !== false,
+  // Products are made to order after an enquiry, so new products don't track stock by default.
+  trackInventory: p._id ? p.trackInventory !== false : false,
   images: [...new Set([p.thumbnail, ...(p.images || []).map((i) => i.url)].filter(Boolean))],
   ingredients: lines(p.ingredients),
   benefits: lines(p.benefits),
@@ -79,6 +82,7 @@ export const toPayload = (f) => ({
   description: f.description.trim(),
   mrp: Number(f.mrp),
   sellingPrice: Number(f.sellingPrice),
+  priceUnit: f.priceUnit === 'SQFT' ? 'SQFT' : 'PIECE',
   costPrice: Number(f.costPrice) || 0,
   hsnCode: f.hsnCode.trim(),
   gstRate: Number(f.gstRate) || 0,
@@ -127,8 +131,8 @@ const Switch = ({ label, checked, onChange, hint }) => (
   <label className="switch">
     <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     <span>
-      {label}
-      {hint && <span className="field-hint" style={{ display: 'block', fontWeight: 400 }}>{hint}</span>}
+      {t(label)}
+      {hint && <span className="field-hint" style={{ display: 'block', fontWeight: 400 }}>{t(hint)}</span>}
     </span>
   </label>
 );
@@ -187,7 +191,7 @@ const ImageManager = ({ images, onChange, error }) => {
             </div>
             {i === 0 && (
               <span className="badge badge-gold">
-                <Star size={10} /> Main
+                <Star size={10} /> {t("Main")}
               </span>
             )}
           </div>
@@ -201,13 +205,13 @@ const ImageManager = ({ images, onChange, error }) => {
       <div className="row" style={{ gap: 8 }}>
         <div className="input-group" style={{ flex: 1 }}>
           <Link2 size={16} aria-hidden="true" />
-          <input className="input input-sm" type="url" placeholder="…or paste an image link (https://)" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Image link" />
+          <input className="input input-sm" type="url" placeholder={t("…or paste an image link (https://)")} value={url} onChange={(e) => setUrl(e.target.value)} aria-label={t("Image link")} />
         </div>
         <button type="button" className="btn btn-sm" onClick={addUrl} disabled={!url.trim()}>
-          Add link
+          {t("Add link")}
         </button>
       </div>
-      <p className="field-hint">The first photo is the main image on product cards. Uploads are resized automatically.</p>
+      <p className="field-hint">{t("The first photo is the main image on product cards. Uploads are resized automatically.")}</p>
       {(error || uploadError) && <p className="field-error">{uploadError || error}</p>}
     </div>
   );
@@ -264,12 +268,12 @@ const ProductForm = ({ initial, onSubmit, submitLabel = 'Save product', onCancel
     <form onSubmit={submit} noValidate>
       <div className="admin-grid-2">
         <div>
-          <Panel title="Basics">
+          <Panel title={t("Basics")}>
             <div className="form-grid">
-              <Field label="Product name" required error={errors.name} className="span-2">
+              <Field label={t("Product name")} required error={errors.name} className="span-2">
                 <input className="input" value={f.name} onChange={set('name')} />
               </Field>
-              <Field label="URL slug" hint={`/product/${f.slug || '…'}`}>
+              <Field label={t("URL slug")} hint={`/product/${f.slug || '…'}`}>
                 <input
                   className="input"
                   value={f.slug}
@@ -279,12 +283,12 @@ const ProductForm = ({ initial, onSubmit, submitLabel = 'Save product', onCancel
                   }}
                 />
               </Field>
-              <Field label="SKU" required error={errors.sku}>
-                <input className="input" value={f.sku} onChange={set('sku')} placeholder="e.g. MUG-WHITE-001" style={{ textTransform: 'uppercase' }} />
+              <Field label={t("SKU")} required error={errors.sku}>
+                <input className="input" value={f.sku} onChange={set('sku')} placeholder={t("e.g. MUG-WHITE-001")} style={{ textTransform: 'uppercase' }} />
               </Field>
-              <Field label="Category" required error={errors.category}>
+              <Field label={t("Category")} required error={errors.category}>
                 <select className="select" value={f.category} onChange={set('category')}>
-                  <option value="">Choose a category</option>
+                  <option value="">{t("Choose a category")}</option>
                   {categories.map((c) => (
                     <option key={c._id} value={c._id}>
                       {c.name}
@@ -293,54 +297,54 @@ const ProductForm = ({ initial, onSubmit, submitLabel = 'Save product', onCancel
                   ))}
                 </select>
               </Field>
-              <Field label="Brand">
+              <Field label={t("Brand")}>
                 <input className="input" value={f.brand} onChange={set('brand')} />
               </Field>
-              <Field label="Short description" hint="One line shown on product cards" className="span-2">
+              <Field label={t("Short description")} hint={t("One line shown on product cards")} className="span-2">
                 <input className="input" maxLength={160} value={f.shortDescription} onChange={set('shortDescription')} />
               </Field>
-              <Field label="Description" required error={errors.description} className="span-2" hint="Separate paragraphs with a blank line">
+              <Field label={t("Description")} required error={errors.description} className="span-2" hint={t("Separate paragraphs with a blank line")}>
                 <textarea className="textarea" style={{ minHeight: 150 }} value={f.description} onChange={set('description')} />
               </Field>
             </div>
           </Panel>
 
-          <Panel title="Photos">
+          <Panel title={t("Photos")}>
             <ImageManager images={f.images} onChange={(images) => set('images')(images)} error={errors.images} />
           </Panel>
 
-          <Panel title="Details shown to customers">
+          <Panel title={t("Details shown to customers")}>
             <div className="form-grid">
-              <Field label="Highlights" hint="One per line" className="span-2">
+              <Field label={t("Highlights")} hint={t("One per line")} className="span-2">
                 <textarea className="textarea" value={f.benefits} onChange={set('benefits')} placeholder={'Printed with your photo\nDishwasher safe'} />
               </Field>
-              <Field label="Materials" hint="One per line, e.g. Ceramic">
+              <Field label={t("Materials")} hint={t("One per line, e.g. Ceramic")}>
                 <textarea className="textarea" value={f.ingredients} onChange={set('ingredients')} />
               </Field>
-              <Field label="Size & dimensions" hint="e.g. 11 oz, 9.5 cm tall">
+              <Field label={t("Size & dimensions")} hint={t("e.g. 11 oz, 9.5 cm tall")}>
                 <textarea className="textarea" value={f.allergenInformation} onChange={set('allergenInformation')} />
               </Field>
-              <Field label="Care instructions" className="span-2">
+              <Field label={t("Care instructions")} className="span-2">
                 <textarea className="textarea" value={f.howToUse} onChange={set('howToUse')} />
               </Field>
-              <Field label="Personalisation" hint="e.g. One photo and up to 20 characters of text">
+              <Field label={t("Personalisation")} hint={t("e.g. One photo and up to 20 characters of text")}>
                 <input className="input" value={f.nutritionalInformation} onChange={set('nutritionalInformation')} />
               </Field>
-              <Field label="Care note">
+              <Field label={t("Care note")}>
                 <input className="input" value={f.disclaimer} onChange={set('disclaimer')} />
               </Field>
-              <Field label="Country of origin">
+              <Field label={t("Country of origin")}>
                 <input className="input" value={f.countryOfOrigin} onChange={set('countryOfOrigin')} />
               </Field>
             </div>
           </Panel>
 
-          <Panel title="Search engines">
+          <Panel title={t("Search engines")}>
             <div className="form-grid">
-              <Field label="Page title" hint={`${f.seoTitle.length}/60 characters`} className="span-2">
+              <Field label={t("Page title")} hint={`${f.seoTitle.length}/60 characters`} className="span-2">
                 <input className="input" maxLength={70} value={f.seoTitle} onChange={set('seoTitle')} placeholder={f.name} />
               </Field>
-              <Field label="Meta description" hint={`${f.seoDescription.length}/160 characters`} className="span-2">
+              <Field label={t("Meta description")} hint={`${f.seoDescription.length}/160 characters`} className="span-2">
                 <textarea className="textarea" maxLength={200} value={f.seoDescription} onChange={set('seoDescription')} placeholder={f.shortDescription} />
               </Field>
             </div>
@@ -348,12 +352,12 @@ const ProductForm = ({ initial, onSubmit, submitLabel = 'Save product', onCancel
 
           <details className="card admin-panel" style={{ marginTop: 'var(--space-5)' }}>
             <summary className="card-header" style={{ cursor: 'pointer' }}>
-              <span className="card-title">Optional showcase section</span>
+              <span className="card-title">{t("Optional showcase section")}</span>
             </summary>
             <div className="card-body stack">
-              <Switch label="Show promo image slider" checked={f.showPromoSlider} onChange={set('showPromoSlider')} hint="Wide banner images below the product details" />
+              <Switch label={t("Show promo image slider")} checked={f.showPromoSlider} onChange={set('showPromoSlider')} hint={t("Wide banner images below the product details")} />
               {f.showPromoSlider && (
-                <Field label="Slider image links" hint="One https:// link per line">
+                <Field label={t("Slider image links")} hint={t("One https:// link per line")}>
                   <textarea className="textarea" value={f.promoSliderImages} onChange={set('promoSliderImages')} />
                 </Field>
               )}
@@ -362,28 +366,34 @@ const ProductForm = ({ initial, onSubmit, submitLabel = 'Save product', onCancel
         </div>
 
         <div>
-          <Panel title="Visibility">
+          <Panel title={t("Visibility")}>
             <div className="stack">
-              <Switch label="Visible in store" checked={f.isActive} onChange={set('isActive')} hint="Hidden products can’t be bought" />
-              <Switch label="Bestseller" checked={f.isFeatured} onChange={set('isFeatured')} hint="Featured on the home page" />
+              <Switch label={t("Visible in store")} checked={f.isActive} onChange={set('isActive')} hint={t("Hidden products can’t be bought")} />
+              <Switch label={t("Bestseller")} checked={f.isFeatured} onChange={set('isFeatured')} hint={t("Featured on the home page")} />
             </div>
           </Panel>
 
-          <Panel title="Pricing">
+          <Panel title={t("Pricing")}>
             <div className="form-grid">
-              <Field label="MRP (₹)" required error={errors.mrp}>
+              <Field label={t("MRP (₹)")} required error={errors.mrp}>
                 <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={f.mrp} onChange={set('mrp')} />
               </Field>
-              <Field label="Selling price (₹)" required error={errors.sellingPrice} hint={off ? `${off}% off MRP` : undefined}>
+              <Field label={t("Selling price (₹)")} required error={errors.sellingPrice} hint={off ? `${off}% off MRP` : undefined}>
                 <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={f.sellingPrice} onChange={set('sellingPrice')} />
               </Field>
-              <Field label="Cost price (₹)" hint={margin !== null ? `${margin}% margin · admin only` : 'Admin only'} className="span-2">
+              <Field label={t("Price is for")} hint={t("Per sq ft for hoardings, flex and boards: the site shows “₹X / sq ft” and a size calculator")} className="span-2">
+                <select className="select" value={f.priceUnit} onChange={set('priceUnit')}>
+                  <option value="PIECE">{t("Each piece")}</option>
+                  <option value="SQFT">{t("Per square foot (sq ft)")}</option>
+                </select>
+              </Field>
+              <Field label={t("Cost price (₹)")} hint={margin !== null ? `${margin}% margin · admin only` : 'Admin only'} className="span-2">
                 <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={f.costPrice} onChange={set('costPrice')} />
               </Field>
-              <Field label="HSN code" hint="Look up your product’s HSN code on the GST portal">
+              <Field label={t("HSN code")} hint={t("Look up your product’s HSN code on the GST portal")}>
                 <input className="input" value={f.hsnCode} onChange={set('hsnCode')} />
               </Field>
-              <Field label="GST rate (%)" error={errors.gstRate}>
+              <Field label={t("GST rate (%)")} error={errors.gstRate}>
                 <select className="select" value={f.gstRate} onChange={set('gstRate')}>
                   {[0, 5, 12, 18, 28].map((r) => (
                     <option key={r} value={r}>
@@ -393,19 +403,19 @@ const ProductForm = ({ initial, onSubmit, submitLabel = 'Save product', onCancel
                 </select>
               </Field>
               <div className="span-2">
-                <Switch label="Prices include GST" checked={f.taxInclusive} onChange={set('taxInclusive')} />
+                <Switch label={t("Prices include GST")} checked={f.taxInclusive} onChange={set('taxInclusive')} />
               </div>
             </div>
           </Panel>
 
-          <Panel title="Stock">
+          <Panel title={t("Stock")}>
             <div className="stack">
-              <Switch label="Track stock" checked={f.trackInventory} onChange={set('trackInventory')} hint="Turn off for made-to-order items with no limit" />
+              <Switch label={t("Track stock")} checked={f.trackInventory} onChange={set('trackInventory')} hint={t("Turn off for made-to-order items with no limit")} />
               <div className="form-grid">
-                <Field label="In stock" required error={errors.stockQuantity}>
+                <Field label={t("In stock")} required error={errors.stockQuantity}>
                   <input className="input" type="number" inputMode="numeric" min="0" step="1" value={f.stockQuantity} onChange={set('stockQuantity')} />
                 </Field>
-                <Field label="Low-stock alert at">
+                <Field label={t("Low-stock alert at")}>
                   <input className="input" type="number" inputMode="numeric" min="0" step="1" value={f.lowStockThreshold} onChange={set('lowStockThreshold')} />
                 </Field>
               </div>
@@ -422,7 +432,7 @@ const ProductForm = ({ initial, onSubmit, submitLabel = 'Save product', onCancel
         )}
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-            Cancel
+            {t("Cancel")}
           </button>
         )}
         <button type="submit" className="btn btn-primary" disabled={busy}>

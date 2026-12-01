@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MapPin, Plus, Pencil, Trash2, Package, Heart, Bell, KeyRound, Check } from 'lucide-react';
+import { MapPin, Plus, Pencil, Trash2, MessagesSquare, Heart, Bell, KeyRound, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
 import userService from '../services/userService';
@@ -9,6 +9,7 @@ import Breadcrumbs from '../components/layout/Breadcrumbs';
 import AddressForm, { formatAddress } from '../components/account/AddressForm';
 import { ConfirmDialog, Field, Modal, Skeleton, ErrorState } from '../components/ui';
 import { errorMessage, formatDate } from '../utils/format';
+import { t } from '../i18n';
 
 const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
@@ -32,18 +33,18 @@ const ProfileDetails = ({ user, setUser }) => {
 
   return (
     <form className="card card-body stack" onSubmit={save} noValidate>
-      <h2 className="card-title">Personal details</h2>
+      <h2 className="card-title">{t("Personal details")}</h2>
       <div className="form-grid">
-        <Field label="First name" required>
+        <Field label={t("First name")} required>
           <input className="input" autoComplete="given-name" value={form.firstName} onChange={set('firstName')} />
         </Field>
-        <Field label="Last name" required>
+        <Field label={t("Last name")} required>
           <input className="input" autoComplete="family-name" value={form.lastName} onChange={set('lastName')} />
         </Field>
-        <Field label="Email" hint="Contact us to change your email address.">
+        <Field label={t("Email")} hint={t("Contact us to change your email address.")}>
           <input className="input" value={user.email} readOnly disabled />
         </Field>
-        <Field label="Mobile number" required>
+        <Field label={t("Mobile number")} required>
           <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} />
         </Field>
       </div>
@@ -95,17 +96,17 @@ const ChangePassword = ({ onChanged }) => {
   return (
     <form className="card card-body stack" onSubmit={submit} noValidate>
       <h2 className="card-title row" style={{ gap: 8 }}>
-        <KeyRound size={20} aria-hidden="true" /> Password
+        <KeyRound size={20} aria-hidden="true" /> {t("Password")}
       </h2>
-      <p className="text-sm muted">For your security, changing your password signs you out on all devices, including this one.</p>
+      <p className="text-sm muted">{t("For your security, changing your password signs you out on all devices, including this one.")}</p>
       <div className="form-grid">
-        <Field label="Current password" error={errors.currentPassword} className="span-2">
+        <Field label={t("Current password")} error={errors.currentPassword} className="span-2">
           <input className="input" type="password" autoComplete="current-password" value={form.currentPassword} onChange={set('currentPassword')} />
         </Field>
-        <Field label="New password" error={errors.newPassword} hint="At least 8 characters, with upper- and lower-case letters and a number">
+        <Field label={t("New password")} error={errors.newPassword} hint={t("At least 8 characters, with upper- and lower-case letters and a number")}>
           <input className="input" type="password" autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} />
         </Field>
-        <Field label="Confirm new password" error={errors.confirm}>
+        <Field label={t("Confirm new password")} error={errors.confirm}>
           <input className="input" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
         </Field>
       </div>
@@ -172,10 +173,10 @@ const Addresses = () => {
     <section className="card" aria-labelledby="addresses-heading">
       <div className="card-header">
         <h2 id="addresses-heading" className="card-title row" style={{ gap: 8 }}>
-          <MapPin size={20} aria-hidden="true" /> Saved addresses
+          <MapPin size={20} aria-hidden="true" /> {t("Saved addresses")}
         </h2>
         <button type="button" className="btn btn-sm" onClick={() => setEditing('new')}>
-          <Plus size={15} /> Add address
+          <Plus size={15} /> {t("Add address")}
         </button>
       </div>
       <div className="card-body">
@@ -187,7 +188,7 @@ const Addresses = () => {
             <Skeleton height={80} />
           </div>
         ) : list.length === 0 ? (
-          <p className="muted">No saved addresses yet. Add one to check out faster.</p>
+          <p className="muted">{t("No saved addresses yet. Add one to check out faster.")}</p>
         ) : (
           <ul className="address-list">
             {list.map((a) => (
@@ -195,17 +196,17 @@ const Addresses = () => {
                 <div>
                   <p className="row" style={{ gap: 8 }}>
                     <strong>{a.fullName}</strong>
-                    {a.isDefault && <span className="badge badge-gold">Default</span>}
+                    {a.isDefault && <span className="badge badge-gold">{t("Default")}</span>}
                   </p>
                   <p className="text-sm muted">{formatAddress(a)}</p>
                   <p className="text-sm muted">Phone: {a.phone}</p>
                 </div>
                 <div className="row" style={{ gap: 4 }}>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(a)} aria-label={`Edit address for ${a.fullName}`}>
-                    <Pencil size={15} /> Edit
+                    <Pencil size={15} /> {t("Edit")}
                   </button>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDeleting(a)} aria-label={`Delete address for ${a.fullName}`} style={{ color: 'var(--color-danger)' }}>
-                    <Trash2 size={15} /> Delete
+                    <Trash2 size={15} /> {t("Delete")}
                   </button>
                 </div>
               </li>
@@ -219,7 +220,7 @@ const Addresses = () => {
       </Modal>
       <ConfirmDialog
         open={Boolean(deleting)}
-        title="Delete this address?"
+        title={t("Delete this address?")}
         message={deleting ? formatAddress(deleting) : ''}
         confirmLabel="Delete"
         tone="danger"
@@ -250,26 +251,26 @@ const Profile = () => {
       </header>
 
       <div className="account-layout">
-        <nav className="account-shortcuts" aria-label="Account shortcuts">
-          <Link to="/orders" className="card">
-            <Package size={22} aria-hidden="true" />
+        <nav className="account-shortcuts" aria-label={t("Account shortcuts")}>
+          <Link to="/enquiries" className="card">
+            <MessagesSquare size={22} aria-hidden="true" />
             <span>
-              <strong>My orders</strong>
-              <span className="text-sm muted">Track, pay or cancel</span>
+              <strong>{t("My enquiries")}</strong>
+              <span className="text-sm muted">{t("Quotes & design updates")}</span>
             </span>
           </Link>
           <Link to="/wishlist" className="card">
             <Heart size={22} aria-hidden="true" />
             <span>
-              <strong>Wishlist</strong>
-              <span className="text-sm muted">Saved for later</span>
+              <strong>{t("Wishlist")}</strong>
+              <span className="text-sm muted">{t("Saved for later")}</span>
             </span>
           </Link>
           <Link to="/notifications" className="card">
             <Bell size={22} aria-hidden="true" />
             <span>
-              <strong>Notifications</strong>
-              <span className="text-sm muted">Order updates</span>
+              <strong>{t("Notifications")}</strong>
+              <span className="text-sm muted">{t("Enquiry updates")}</span>
             </span>
           </Link>
         </nav>

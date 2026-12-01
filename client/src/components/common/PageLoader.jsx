@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../../i18n';
 
 const PageLoader = () => {
   return (
@@ -7,13 +8,13 @@ const PageLoader = () => {
         style={{
           width: '40px',
           height: '40px',
-          border: '3px solid #d8f3dc',
-          borderTop: '3px solid #2d6a4f',
+          border: '3px solid #ebe8f7',
+          borderTop: '3px solid #2f2266',
           borderRadius: '50%',
           animation: 'spin 0.8s linear infinite',
         }}
       />
-      <p style={{ color: '#5c6e63', fontSize: '0.9rem', fontWeight: 500 }}>Loading Herbal Sanctuary...</p>
+      <p style={{ color: '#676475', fontSize: '0.9rem', fontWeight: 500 }}>{t("Loading…")}</p>
       <style>{`
         @keyframes spin {
           0% { transform: rotate(0deg); }

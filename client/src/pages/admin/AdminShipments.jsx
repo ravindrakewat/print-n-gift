@@ -4,6 +4,7 @@ import { Truck, PackageCheck, ExternalLink } from 'lucide-react';
 import adminService from '../../services/adminService';
 import { PageHeader, Toolbar, SearchBox, FilterSelect, DataTable, useAdminList, useToast } from '../../components/admin/AdminUI';
 import { errorMessage, formatDate } from '../../utils/format';
+import { t } from '../../i18n';
 
 const STATUS_TONE = { DELIVERED: 'badge-success', CANCELLED: 'badge-danger', FAILED: 'badge-danger', SHIPPED: 'badge-gold', IN_TRANSIT: 'badge-gold', OUT_FOR_DELIVERY: 'badge-gold', DISPATCHED: 'badge-gold' };
 
@@ -28,11 +29,11 @@ const AdminShipments = () => {
 
   return (
     <>
-      <PageHeader title="Shipments" description="Create shipments from an order’s page. Track and update them here." />
+      <PageHeader title={t("Shipments")} description={t("Create shipments from an order’s page. Track and update them here.")} />
       <Toolbar>
-        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder="Order, shipment, AWB or courier" label="Search shipments" />
+        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder={t("Order, shipment, AWB or courier")} label={t("Search shipments")} />
         <FilterSelect
-          label="Status"
+          label={t("Status")}
           value={query.status}
           onChange={(v) => set({ status: v })}
           options={[['', 'All statuses'], ['PACKED', 'Packed'], ['SHIPPED', 'Shipped'], ['IN_TRANSIT', 'In transit'], ['OUT_FOR_DELIVERY', 'Out for delivery'], ['DELIVERED', 'Delivered'], ['CANCELLED', 'Cancelled']]}
@@ -83,16 +84,16 @@ const AdminShipments = () => {
               <div className="cell-actions">
                 {['PENDING', 'PACKED'].includes(s.shipmentStatus) && (
                   <button type="button" className="btn btn-sm btn-primary" disabled={busy === s._id} onClick={() => act(s._id, () => adminService.dispatchAdminShipment(s._id, {}), 'Marked as dispatched')}>
-                    <Truck size={14} /> Dispatch
+                    <Truck size={14} /> {t("Dispatch")}
                   </button>
                 )}
                 {['SHIPPED', 'DISPATCHED', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.shipmentStatus) && (
                   <button type="button" className="btn btn-sm btn-primary" disabled={busy === s._id} onClick={() => act(s._id, () => adminService.deliverAdminShipment(s._id, {}), 'Marked as delivered')}>
-                    <PackageCheck size={14} /> Delivered
+                    <PackageCheck size={14} /> {t("Delivered")}
                   </button>
                 )}
                 {s.trackingUrl && (
-                  <a href={s.trackingUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm btn-icon" aria-label="Open courier tracking">
+                  <a href={s.trackingUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm btn-icon" aria-label={t("Open courier tracking")}>
                     <ExternalLink size={15} />
                   </a>
                 )}

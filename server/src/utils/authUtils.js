@@ -18,7 +18,7 @@ const getJwtSecret = () => {
   }
 
   // Safe isolated fallback for local test/dev environments only
-  return 'herbal_jwt_dev_test_secret_key_isolated_2026';
+  return 'print_n_gift_dev_only_secret_not_for_production';
 };
 
 const generateAccessToken = (user) => {

@@ -14,11 +14,67 @@ describe('Reviews', () => {
     assert.equal(res.body.data.isVerifiedPurchase, false);
   });
 
-  test('customers without a delivered order cannot review', async () => {
+  test('any signed-in customer can review once (moderated, not marked verified)', async () => {
     const customer = await h.createUser();
     const product = await h.createProduct();
     const res = await h.api('POST', `/api/products/${product._id}/reviews`, { token: customer.token, body: { rating: 5, comment: 'x' } });
-    assert.equal(res.status, 403);
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.data.status, 'Pending');
+    assert.equal(res.body.data.isVerifiedPurchase, false);
+    const again = await h.api('POST', `/api/products/${product._id}/reviews`, { token: customer.token, body: { rating: 4, comment: 'y' } });
+    assert.equal(again.status, 403);
+  });
+
+  test('a completed enquiry for the product marks the review as verified', async () => {
+    const { Enquiry } = require('../src/models');
+    const customer = await h.createUser();
+    const product = await h.createProduct();
+    await Enquiry.create({
+      enquiryNumber: `ENQ-T-${Date.now()}`,
+      user: customer.user._id,
+      name: 'Test',
+      phone: '9876543210',
+      items: [{ product: product._id, name: product.name, quantity: 1 }],
+      status: 'COMPLETED',
+    });
+    const res = await h.api('POST', `/api/products/${product._id}/reviews`, { token: customer.token, body: { rating: 5, comment: 'Great' } });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.data.isVerifiedPurchase, true);
+  });
+
+  test('review photos are stored, hidden until approved, then served as images', async () => {
+    const admin = await h.createUser({ role: 'admin' });
+    const customer = await h.createUser();
+    const product = await h.createProduct();
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const res = await h.api('POST', `/api/products/${product._id}/reviews`, { token: customer.token, body: { rating: 5, comment: 'Photo', images: [{ data: png }, png] } });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.data.images.length, 2);
+    assert.equal(res.body.data.images[0].data, undefined);
+    const id = res.body.data._id;
+    const imageId = res.body.data.images[0]._id;
+
+    const hidden = await h.api('GET', `/api/media/reviews/${id}/${imageId}`);
+    assert.equal(hidden.status, 404);
+    const detail = await h.api('GET', `/api/admin/reviews/${id}`, { token: admin.token });
+    assert.equal(detail.body.data.images[0].data, png);
+
+    await h.api('PATCH', `/api/admin/reviews/${id}/status`, { token: admin.token, body: { status: 'Approved' } });
+    const list = await h.api('GET', `/api/products/${product._id}/reviews`);
+    assert.equal(list.body.data[0].images.length, 2);
+    const url = new URL(list.body.data[0].images[0].url);
+    const img = await h.api('GET', url.pathname + url.search);
+    assert.equal(img.status, 200);
+  });
+
+  test('bad or too many review photos are rejected', async () => {
+    const product = await h.createProduct();
+    const { token } = await h.createUser();
+    const bad = await h.api('POST', `/api/products/${product._id}/reviews`, { token, body: { rating: 5, comment: 'x', images: ['data:text/html;base64,PGI+'] } });
+    assert.equal(bad.status, 400);
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    const many = await h.api('POST', `/api/products/${product._id}/reviews`, { token, body: { rating: 5, comment: 'x', images: [png, png, png, png, png] } });
+    assert.equal(many.status, 400);
   });
 
   test('editing an approved review sends it back to moderation', async () => {
@@ -169,8 +225,24 @@ describe('Platform hardening', () => {
     const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
     const product = await h.createProduct({ thumbnail: pixel, images: [{ url: pixel }] });
     const res = await h.api('GET', `/api/products/${product.slug}`);
-    assert.match(res.body.data.thumbnail, /\/api\/media\/products\/[a-f0-9]{24}\/thumb\?v=/);
+    // The thumbnail is the same photo as the first gallery image, so both share one URL
+    // (the storefront gallery would otherwise show it twice).
+    assert.match(res.body.data.thumbnail, /\/api\/media\/products\/[a-f0-9]{24}\/img-0\?v=/);
+    assert.equal(res.body.data.thumbnail, res.body.data.images[0].url);
     assert.ok(!JSON.stringify(res.body).includes('base64'));
+
+    // Listings come from an aggregation that keeps image data in the database; neither the data
+    // nor the internal stub may reach the client.
+    const list = await h.api('GET', `/api/products?search=${encodeURIComponent(product.name)}`);
+    assert.equal(list.status, 200);
+    const listed = list.body.data.find((p) => p._id === String(product._id));
+    assert.ok(listed, 'text search still works on the aggregated listing');
+    assert.match(listed.thumbnail, /\/img-0\?v=/);
+    assert.ok(!JSON.stringify(list.body).includes('base64') && !JSON.stringify(list.body).includes('data:image'));
+
+    const separate = await h.createProduct({ thumbnail: pixel, images: [] });
+    const res2 = await h.api('GET', `/api/products/${separate.slug}`);
+    assert.match(res2.body.data.thumbnail, /\/thumb\?v=/, 'a thumbnail not in the gallery keeps its own URL');
 
     const img = await fetch(res.body.data.thumbnail);
     assert.equal(img.status, 200);
@@ -181,4 +253,10 @@ describe('Platform hardening', () => {
     const adminView = await h.api('GET', `/api/admin/products/${product._id}`, { token: admin.token });
     assert.equal(adminView.body.data.thumbnail, pixel, 'admin edit form receives the original value');
   });
+});
+
+test('error responses are never cached, even on cached public routes', async () => {
+  const res = await h.api('GET', '/api/products/not-a-real-product-slug-xyz');
+  assert.equal(res.status, 404);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
 });

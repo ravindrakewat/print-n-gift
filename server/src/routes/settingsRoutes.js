@@ -18,6 +18,20 @@ router.get('/public', async (req, res, next) => {
       storeName: s.storeName || 'Print-N-Gift',
       supportEmail: s.supportEmail || '',
       supportPhone: s.supportPhone || '',
+      whatsappNumber: s.whatsappNumber || '',
+      enquiryResponseHours: num(s.enquiryResponseHours, 24),
+      metaPixelId: s.metaPixelId || '',
+      // Shown on the contact and policy pages (the same details appear on invoices).
+      legalBusinessName: s.legalBusinessName || s.storeName || 'Print-N-Gift',
+      businessAddress: s.businessAddress
+        ? ['addressLine1', 'addressLine2', 'city', 'state', 'pincode'].map((k) => s.businessAddress[k]).filter(Boolean).join(', ')
+        : '',
+      socialLinks: {
+        instagram: s.socialLinks?.instagram || '',
+        facebook: s.socialLinks?.facebook || '',
+        youtube: s.socialLinks?.youtube || '',
+        linkedin: s.socialLinks?.linkedin || '',
+      },
       currency: s.currency || '₹',
       freeShippingThreshold: num(s.freeShippingThreshold, Number(process.env.FREE_SHIPPING_THRESHOLD) || 999),
       defaultShippingCharge: num(s.defaultShippingCharge, Number(process.env.DEFAULT_SHIPPING_CHARGE) || 50),

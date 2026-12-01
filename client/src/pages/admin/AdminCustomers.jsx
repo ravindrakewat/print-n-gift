@@ -3,16 +3,17 @@ import { Link } from 'react-router-dom';
 import adminService from '../../services/adminService';
 import { PageHeader, Toolbar, SearchBox, FilterSelect, DataTable, useAdminList } from '../../components/admin/AdminUI';
 import { formatDate, formatINR } from '../../utils/format';
+import { t } from '../../i18n';
 
 const AdminCustomers = () => {
   const list = useAdminList(adminService.getAdminCustomers, { filterKeys: ['status'] });
   const { query, set } = list;
   return (
     <>
-      <PageHeader title="Customers" description="People who have created an account." />
+      <PageHeader title={t("Customers")} description={t("People who have created an account.")} />
       <Toolbar>
-        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder="Name, email or phone" label="Search customers" />
-        <FilterSelect label="Status" value={query.status} onChange={(v) => set({ status: v })} options={[['', 'All customers'], ['active', 'Active'], ['inactive', 'Deactivated']]} />
+        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder={t("Name, email or phone")} label={t("Search customers")} />
+        <FilterSelect label={t("Status")} value={query.status} onChange={(v) => set({ status: v })} options={[['', 'All customers'], ['active', 'Active'], ['inactive', 'Deactivated']]} />
       </Toolbar>
       <DataTable
         caption="Customers"

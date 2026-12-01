@@ -5,6 +5,7 @@ import adminService from '../../services/adminService';
 import { PageHeader, Toolbar, SearchBox, FilterSelect, DataTable, useAdminList, useToast } from '../../components/admin/AdminUI';
 import { StatusBadge } from '../../components/ui';
 import { errorMessage, formatINR } from '../../utils/format';
+import { t } from '../../i18n';
 
 /** Inline stock editor: type a number, press Enter or Save. */
 const StockCell = ({ product, onSaved, toast }) => {
@@ -64,10 +65,10 @@ const AdminInventory = () => {
 
   return (
     <>
-      <PageHeader title="Inventory" description="Update stock levels quickly. Lowest stock is shown first." />
+      <PageHeader title={t("Inventory")} description={t("Update stock levels quickly. Lowest stock is shown first.")} />
       <Toolbar>
-        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder="Name or SKU" label="Search inventory" />
-        <FilterSelect label="Stock status" value={query.status} onChange={(v) => set({ status: v })} options={[['', 'All stock levels'], ['OUT_OF_STOCK', 'Out of stock'], ['LOW_STOCK', 'Low stock'], ['IN_STOCK', 'In stock']]} />
+        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder={t("Name or SKU")} label={t("Search inventory")} />
+        <FilterSelect label={t("Stock status")} value={query.status} onChange={(v) => set({ status: v })} options={[['', 'All stock levels'], ['OUT_OF_STOCK', 'Out of stock'], ['LOW_STOCK', 'Low stock'], ['IN_STOCK', 'In stock']]} />
       </Toolbar>
       <DataTable
         caption="Inventory"
@@ -96,7 +97,7 @@ const AdminInventory = () => {
           },
           { key: 'price', header: 'Price', align: 'right', hideOnMobile: true, render: (p) => formatINR(p.sellingPrice) },
           { key: 'alert', header: 'Alert at', align: 'right', hideOnMobile: true, render: (p) => p.lowStockThreshold ?? 5 },
-          { key: 'status', header: 'Status', render: (p) => (p.trackInventory === false ? <span className="badge">Not tracked</span> : <StatusBadge status={p.stockStatus} kind="stock" />) },
+          { key: 'status', header: 'Status', render: (p) => (p.trackInventory === false ? <span className="badge">{t("Not tracked")}</span> : <StatusBadge status={p.stockStatus} kind="stock" />) },
           { key: 'stock', header: 'In stock', align: 'right', render: (p) => <StockCell key={`${p._id}-${p.stockQuantity}`} product={p} onSaved={list.reload} toast={toast} /> },
         ]}
       />

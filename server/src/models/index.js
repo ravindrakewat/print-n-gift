@@ -15,6 +15,7 @@ const WebhookEvent = require('./WebhookEvent');
 const StoreSettings = require('./StoreSettings');
 const Shipment = require('./Shipment');
 const Invoice = require('./Invoice');
+const Enquiry = require('./Enquiry');
 
 module.exports = {
   User,
@@ -34,5 +35,6 @@ module.exports = {
   StoreSettings,
   Shipment,
   Invoice,
+  Enquiry,
 };
 

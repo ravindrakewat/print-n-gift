@@ -4,7 +4,20 @@ Online store for personalised prints and gifts: custom mugs, photo frames, t-shi
 
 - **Frontend (`client/`):** React 18, Vite, React Router, plain CSS design system
 - **Backend (`server/`):** Node.js, Express, MongoDB (Mongoose), JWT auth, Razorpay payments, GST invoices
-- **Admin panel:** `/admin` for products, orders, shipments, invoices, coupons, reviews, banners, reports and store settings
+- **Admin panel:** `/admin` for enquiries, products, orders, shipments, invoices, coupons, reviews, banners, reports and store settings
+
+## How customers order
+
+Every product is customised, so there is no direct checkout. Instead:
+
+1. **Customer sends an enquiry.** They do this from a product page ("Customise & get quote"), from their quote list (several products at once), or from the general **Custom order** form at `/enquiry`. They add quantities, the text to print, reference photos (up to 5, resized in the browser), a needed-by date, a budget and how they want to be contacted. Guests can send enquiries without an account.
+2. **The team is alerted.** The enquiry appears under **Admin → Enquiries** with a badge in the sidebar. If SMTP is configured, an email alert goes to the enquiry alert address (or the support email).
+3. **The team contacts the customer** using the one-click WhatsApp, call and email buttons, shares a design mock-up and records the **quoted price**.
+4. **Each step is tracked.** The statuses are New → Contacted → Design → Quote shared → Confirmed → In production → Dispatched → Completed, or Closed. Notes can be shared with the customer or kept internal. Signed-in customers see progress under **My enquiries** and get a notification for each update, and customers who gave an email also receive it by email.
+
+Set the **WhatsApp business number** and the reply-time promise in **Admin → Settings → Enquiries & WhatsApp**. The number adds a floating "Chat with us" button and WhatsApp buttons across the store.
+
+The original order, payment, shipment and invoice modules are still in the admin panel for records and reporting.
 
 ## Run it locally
 
@@ -53,8 +66,21 @@ See `server/.env.example` for every option. The essentials:
 |---|---|
 | `VITE_API_URL` | Your API address, e.g. `https://api.yourdomain.in/api`. If empty, the site calls `/api` on its own domain. |
 
-### Razorpay webhook
-In the Razorpay dashboard, add a webhook pointing to `https://api.yourdomain.in/api/payment/razorpay/webhook` with the events `payment.captured`, `payment.failed` and `order.paid`. Use the same secret as `RAZORPAY_WEBHOOK_SECRET`.
+### Payments (Razorpay payment links)
+Open an enquiry in the admin panel. In the **Payments** panel you can:
+- **Send a payment link** for the full amount, an advance (50% is suggested), or the balance. The link opens WhatsApp with a ready message, and Razorpay also sends it by SMS (and email when the customer gave one).
+- **Record a UPI, cash or bank payment** you received directly.
+- See the **Quote · Paid · Balance** summary. The first payment moves the enquiry to *Order confirmed*.
+
+Paid links are picked up in three ways, so a payment is never missed:
+1. The Razorpay webhook (production).
+2. The signed redirect when the customer returns to `/payment-status`.
+3. Opening the enquiry in admin, or pressing **Refresh**.
+
+Setup:
+1. Razorpay Dashboard → **Account & Settings → API Keys**. Generate keys (Test first, then Live after KYC) and put them in `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`.
+2. Set `CLIENT_URL` to the storefront URL. Customers are returned to `CLIENT_URL/payment-status` after paying.
+3. Dashboard → **Webhooks** → add `https://api.yourdomain.in/api/payment/razorpay/webhook` with the events `payment_link.paid`, `payment_link.expired` and `payment_link.cancelled`. Also add `payment.captured`, `payment.failed` and `order.paid` if you use the legacy checkout. Use the same secret as `RAZORPAY_WEBHOOK_SECRET`.
 
 ### First admin in production
 Auto-seeding is off in production. Create your admin with:

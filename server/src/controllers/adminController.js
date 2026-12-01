@@ -93,8 +93,19 @@ const getDashboardMetrics = async (req, res, next) => {
         .limit(5)
         .lean(),
     ]);
+    const enquiryService = require('../services/enquiryService');
+    const [enquiryCounts, latestEnquiries, collections, waiting] = await Promise.all([
+      enquiryService.countOpenEnquiries(),
+      enquiryService.recentEnquiries(6),
+      require('../services/enquiryPaymentService').paymentSummary(),
+      enquiryService.waitingEnquiries(8),
+    ]);
 
     return sendSuccess(res, 200, 'Dashboard metrics fetched successfully', {
+      ...enquiryCounts,
+      collections,
+      waitingEnquiries: waiting,
+      recentEnquiries: latestEnquiries.map((e) => ({ ...e, statusLabel: enquiryService.STATUS_LABELS[e.status] })),
       totalOrders,
       pendingOrders,
       awaitingPayment,
@@ -566,6 +577,7 @@ const getAdminReviews = async (req, res, next) => {
 
     const [reviews, total] = await Promise.all([
       Review.find(filter)
+        .select('-images.data')
         .populate('product', 'name slug thumbnail')
         .populate('user', 'firstName lastName email')
         .sort({ createdAt: -1 })
@@ -575,6 +587,18 @@ const getAdminReviews = async (req, res, next) => {
       Review.countDocuments(filter),
     ]);
     return sendSuccess(res, 200, 'Reviews fetched successfully', reviews, paginationMeta(total, page, limit));
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** One review with its photos (for moderation; photos of pending reviews are not public). */
+const getAdminReview = async (req, res, next) => {
+  try {
+    if (!toObjectIdOrNull(req.params.id)) throw new ApiError(400, 'Invalid review id.');
+    const review = await Review.findById(req.params.id).populate('product', 'name slug').populate('user', 'firstName lastName email').lean();
+    if (!review) throw new ApiError(404, 'Review not found');
+    return sendSuccess(res, 200, 'Review fetched', review);
   } catch (error) {
     next(error);
   }
@@ -842,6 +866,9 @@ const updateAdminSettings = async (req, res, next) => {
         'storeName',
         'supportEmail',
         'supportPhone',
+        'whatsappNumber',
+        'enquiryResponseHours',
+        'enquiryAlertEmail',
         'currency',
         'freeShippingThreshold',
         'defaultShippingCharge',
@@ -870,6 +897,45 @@ const updateAdminSettings = async (req, res, next) => {
         if (req.body[key] !== undefined) {
           settings[key] = req.body[key];
         }
+      }
+      if (typeof req.body.metaPixelId === 'string') {
+        const id = req.body.metaPixelId.trim();
+        if (id && !/^\d{10,20}$/.test(id)) throw new ApiError(400, 'Meta Pixel ID should be 10–20 digits (find it in Meta Events Manager).');
+        settings.metaPixelId = id;
+      }
+      // Social links: keep only well-formed http(s) URLs.
+      if (req.body.socialLinks && typeof req.body.socialLinks === 'object') {
+        for (const key of ['instagram', 'facebook', 'youtube', 'linkedin']) {
+          const v = req.body.socialLinks[key];
+          if (typeof v === 'string') {
+            const url = v.trim();
+            if (url && !/^https?:\/\/[^\s]+$/i.test(url)) throw new ApiError(400, `The ${key} link must start with https://`);
+            settings.set(`socialLinks.${key}`, url);
+          }
+        }
+      }
+      // Installation teams: name required; leader phone stored as a 10-digit mobile number.
+      if (Array.isArray(req.body.teams)) {
+        if (req.body.teams.length > 30) throw new ApiError(400, 'You can add up to 30 teams.');
+        settings.teams = req.body.teams.map((t, i) => {
+          const name = String(t?.name || '').trim().slice(0, 60);
+          if (!name) throw new ApiError(400, `Team ${i + 1} needs a name.`);
+          const digits = String(t.leaderPhone || '').replace(/\D/g, '').slice(-10);
+          if (digits && !/^[6-9]\d{9}$/.test(digits)) throw new ApiError(400, `Team "${name}": enter a valid 10-digit mobile number for the leader.`);
+          return {
+            ...(t._id && /^[a-f0-9]{24}$/i.test(String(t._id)) ? { _id: t._id } : {}),
+            name,
+            leaderName: String(t.leaderName || '').trim().slice(0, 80),
+            leaderPhone: digits,
+            members: String(t.members || '').trim().slice(0, 300),
+            isActive: t.isActive !== false,
+          };
+        });
+      }
+      // Store only digits for WhatsApp; add India's code to a bare 10-digit mobile number.
+      if (typeof req.body.whatsappNumber === 'string') {
+        const digits = req.body.whatsappNumber.replace(/\D/g, '');
+        settings.whatsappNumber = digits.length === 10 ? `91${digits}` : digits;
       }
     }
     await settings.save();
@@ -1011,6 +1077,7 @@ module.exports = {
   updateAdminCoupon,
   deleteAdminCoupon,
   getAdminReviews,
+  getAdminReview,
   updateReviewStatus,
   deleteAdminReview,
   getAdminBanners,

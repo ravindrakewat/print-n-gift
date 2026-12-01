@@ -7,6 +7,7 @@ import { useCategories } from '../../hooks/useCategories';
 import { PageHeader, Toolbar, SearchBox, FilterSelect, DataTable, useAdminList, useToast } from '../../components/admin/AdminUI';
 import { StatusBadge } from '../../components/ui';
 import { errorMessage, formatINR } from '../../utils/format';
+import { t } from '../../i18n';
 
 const AdminProducts = () => {
   const list = useAdminList(adminService.getAdminProducts, { filterKeys: ['category', 'status', 'stockStatus', 'sort'] });
@@ -31,20 +32,20 @@ const AdminProducts = () => {
   return (
     <>
       <PageHeader
-        title="Products"
-        description="Everything in your catalogue."
+        title={t("Products")}
+        description={t("Everything in your catalogue.")}
         actions={
           <Link to="/admin/products/new" className="btn btn-primary btn-sm">
-            <Plus size={16} /> Add product
+            <Plus size={16} /> {t("Add product")}
           </Link>
         }
       />
       <Toolbar>
-        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder="Name, SKU or slug" label="Search products" />
-        <FilterSelect label="Category" value={query.category} onChange={(v) => set({ category: v })} options={[['', 'All categories'], ...categories.map((c) => [c._id, c.name])]} />
-        <FilterSelect label="Visibility" value={query.status} onChange={(v) => set({ status: v })} options={[['', 'Visible & hidden'], ['active', 'Visible'], ['inactive', 'Hidden']]} />
-        <FilterSelect label="Stock" value={query.stockStatus} onChange={(v) => set({ stockStatus: v })} options={[['', 'Any stock'], ['IN_STOCK', 'In stock'], ['LOW_STOCK', 'Low stock'], ['OUT_OF_STOCK', 'Out of stock']]} />
-        <FilterSelect label="Sort" value={query.sort} onChange={(v) => set({ sort: v })} options={[['', 'Newest'], ['name', 'Name A–Z'], ['priceLow', 'Price ↑'], ['priceHigh', 'Price ↓'], ['stockLow', 'Lowest stock']]} />
+        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder={t("Name, SKU or slug")} label={t("Search products")} />
+        <FilterSelect label={t("Category")} value={query.category} onChange={(v) => set({ category: v })} options={[['', 'All categories'], ...categories.map((c) => [c._id, c.name])]} />
+        <FilterSelect label={t("Visibility")} value={query.status} onChange={(v) => set({ status: v })} options={[['', 'Visible & hidden'], ['active', 'Visible'], ['inactive', 'Hidden']]} />
+        <FilterSelect label={t("Stock")} value={query.stockStatus} onChange={(v) => set({ stockStatus: v })} options={[['', 'Any stock'], ['IN_STOCK', 'In stock'], ['LOW_STOCK', 'Low stock'], ['OUT_OF_STOCK', 'Out of stock']]} />
+        <FilterSelect label={t("Sort")} value={query.sort} onChange={(v) => set({ sort: v })} options={[['', 'Newest'], ['name', 'Name A–Z'], ['priceLow', 'Price ↑'], ['priceHigh', 'Price ↓'], ['stockLow', 'Lowest stock']]} />
       </Toolbar>
       <DataTable
         caption="Products"
@@ -59,7 +60,7 @@ const AdminProducts = () => {
           message: 'Try another search, or add your first product.',
           action: (
             <Link to="/admin/products/new" className="btn btn-primary">
-              Add product
+              {t("Add product")}
             </Link>
           ),
         }}
@@ -97,7 +98,7 @@ const AdminProducts = () => {
             header: 'Stock',
             render: (p) => (
               <span className="row" style={{ gap: 6, justifyContent: 'inherit' }}>
-                {p.trackInventory === false ? <span className="cell-sub">Not tracked</span> : <strong>{p.stockQuantity}</strong>}
+                {p.trackInventory === false ? <span className="cell-sub">{t("Not tracked")}</span> : <strong>{p.stockQuantity}</strong>}
                 <StatusBadge status={p.stockStatus} kind="stock" />
               </span>
             ),
@@ -108,7 +109,7 @@ const AdminProducts = () => {
             render: (p) => (
               <span className="row" style={{ gap: 6, justifyContent: 'inherit' }}>
                 <span className={`badge ${p.isActive ? 'badge-success' : ''}`}>{p.isActive ? 'Visible' : 'Hidden'}</span>
-                {p.isFeatured && <span className="badge badge-gold">Bestseller</span>}
+                {p.isFeatured && <span className="badge badge-gold">{t("Bestseller")}</span>}
               </span>
             ),
           },
@@ -118,14 +119,14 @@ const AdminProducts = () => {
             align: 'right',
             render: (p) => (
               <div className="cell-actions">
-                <Link to={`/admin/products/${p._id}/edit`} className="btn btn-ghost btn-sm btn-icon" aria-label={`Edit ${p.name}`} title="Edit">
+                <Link to={`/admin/products/${p._id}/edit`} className="btn btn-ghost btn-sm btn-icon" aria-label={`Edit ${p.name}`} title={t("Edit")}>
                   <Pencil size={16} />
                 </Link>
                 <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => toggle(p)} disabled={busyId === p._id} aria-label={p.isActive ? `Hide ${p.name}` : `Show ${p.name}`} title={p.isActive ? 'Hide from store' : 'Show in store'}>
                   {busyId === p._id ? <span className="spinner" aria-hidden="true" /> : p.isActive ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
                 {p.isActive && (
-                  <a href={`/product/${p.slug}`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm btn-icon" aria-label={`View ${p.name} in store`} title="View in store">
+                  <a href={`/product/${p.slug}`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm btn-icon" aria-label={`View ${p.name} in store`} title={t("View in store")}>
                     <ExternalLink size={16} />
                   </a>
                 )}

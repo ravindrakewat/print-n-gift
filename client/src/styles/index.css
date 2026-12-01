@@ -8,23 +8,24 @@
 
 :root {
   /* Brand */
-  --brand-950: #1a1238;
-  --brand-900: #241a4f;
-  --brand-800: #2f2266;
-  --brand-700: #3d2d80;
-  --brand-600: #4f3d9e;
-  --brand-100: #ebe8f7;
-  --brand-50: #f5f3fb;
-  --accent-700: #b2412c;
-  --accent-600: #d65a43;
-  --accent-500: #ef7356;
-  --accent-400: #f59a83;
-  --accent-200: #fbd5ca;
-  --accent-100: #fdebe5;
-  --paper-50: #fffdfb;
-  --paper-100: #faf8f5;
-  --paper-200: #f2eee8;
-  --paper-300: #e6dfd5;
+  /* Deep Royal Purple #211541 · Coral #F47759 · Warm Cream #FAF7F3 */
+  --brand-950: #170e30;
+  --brand-900: #211541;
+  --brand-800: #2d1e5a;
+  --brand-700: #3c2a78;
+  --brand-600: #523d9a;
+  --brand-100: #ece8f6;
+  --brand-50: #f6f3fb;
+  --accent-700: #b8442b;
+  --accent-600: #de5f43;
+  --accent-500: #f47759;
+  --accent-400: #f79a82;
+  --accent-200: #fcd6cb;
+  --accent-100: #fdece6;
+  --paper-50: #fffdfa;
+  --paper-100: #faf7f3;
+  --paper-200: #f2ede6;
+  --paper-300: #e7dfd4;
   --ink-900: #1d1b26;
   --ink-700: #3f3c4c;
   --ink-500: #676475;
@@ -53,7 +54,7 @@
   --color-danger-bg: #fbe9e7;
   --color-info: #285f8f;
   --color-info-bg: #e7f0f8;
-  --focus-ring: 0 0 0 3px rgba(239, 115, 86, 0.45);
+  --focus-ring: 0 0 0 3px rgba(244, 119, 89, 0.45);
 
   /* Type */
   --font-display: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
@@ -85,10 +86,10 @@
   --radius-lg: 20px;
   --radius-xl: 28px;
   --radius-full: 999px;
-  --shadow-xs: 0 1px 2px rgba(36, 26, 79, 0.06);
-  --shadow-sm: 0 2px 8px rgba(36, 26, 79, 0.06);
-  --shadow-md: 0 10px 28px -12px rgba(36, 26, 79, 0.22);
-  --shadow-lg: 0 24px 48px -20px rgba(36, 26, 79, 0.3);
+  --shadow-xs: 0 1px 2px rgba(33, 21, 65, 0.06);
+  --shadow-sm: 0 2px 10px rgba(33, 21, 65, 0.06);
+  --shadow-md: 0 14px 32px -14px rgba(33, 21, 65, 0.24);
+  --shadow-lg: 0 28px 56px -24px rgba(33, 21, 65, 0.34);
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --duration: 180ms;
   --header-height: 72px;
@@ -519,6 +520,26 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .star-input { display: flex; gap: 4px; color: var(--accent-500); }
 .star-input label { cursor: pointer; border-radius: 6px; }
 .star-input label:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.star-input-wrap { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.star-input-word { font-weight: 700; color: var(--ink-700); font-size: var(--text-sm); }
+
+/* Review photos */
+.review-photo-pick { margin-top: var(--space-1); }
+.thumb-grid li > button.review-photo-add {
+  position: static; box-shadow: none;
+  width: 100%; height: 100%; display: grid; place-items: center; align-content: center; gap: 2px; cursor: pointer;
+  border: 1.5px dashed var(--color-border-strong); border-radius: var(--radius-sm); background: var(--paper-50);
+  color: var(--ink-500); font-size: 11px; font-weight: 600;
+}
+.thumb-grid li > button.review-photo-add:hover:not(:disabled) { border-color: var(--brand-700); color: var(--brand-700); }
+.review-photos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.review-photos button { display: block; width: 84px; height: 84px; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; cursor: zoom-in; background: var(--paper-200); }
+.review-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.review-photo-view { display: grid; gap: var(--space-3); }
+.review-photo-view > img { width: 100%; max-height: 70vh; object-fit: contain; border-radius: var(--radius-sm); background: var(--paper-100); }
+.review-photo-dot { width: 52px; height: 52px; padding: 0; border: 2px solid transparent; border-radius: var(--radius-sm); overflow: hidden; cursor: pointer; background: none; }
+.review-photo-dot.is-active { border-color: var(--brand-700); }
+.review-photo-dot img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .pdp-sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; display: none; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--gutter) max(var(--space-3), env(safe-area-inset-bottom)); background: rgba(255, 255, 255, 0.97); border-top: 1px solid var(--color-border); box-shadow: 0 -8px 24px rgba(36, 26, 79, 0.08); transform: translateY(100%); transition: transform 220ms var(--ease); }
 .pdp-sticky.is-visible { transform: none; }
@@ -789,3 +810,7 @@ h1, h2, h3, h4, h5, h6, .price-current { font-variant-numeric: lining-nums; font
 .notif.is-unread .notif-title { font-weight: 700; color: var(--brand-900); }
 .notif-actions { display: flex; gap: 2px; }
 .input::placeholder { text-transform: none; }
+
+/* Hindi: letter-spacing breaks Devanagari conjuncts, and upper-casing has no meaning. */
+html[lang='hi'] *, html[lang='hi'] *::before, html[lang='hi'] *::after { letter-spacing: 0 !important; }
+html[lang='hi'] .eyebrow, html[lang='hi'] .admin-nav-label { text-transform: none; }

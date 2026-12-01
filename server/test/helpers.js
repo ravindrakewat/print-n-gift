@@ -20,7 +20,27 @@ let server;
 let baseUrl;
 let rzpCounter = 0;
 
+// Payment links created through the fake client; tests can mark them paid.
+const fakeLinks = new Map();
 const fakeRazorpay = {
+  paymentLink: {
+    create: async (body) => {
+      rzpCounter += 1;
+      const link = { id: `plink_test_${rzpCounter}`, short_url: `https://rzp.io/i/test${rzpCounter}`, status: 'created', amount: body.amount, amount_paid: 0, reference_id: body.reference_id, payments: [], body };
+      fakeLinks.set(link.id, link);
+      return link;
+    },
+    fetch: async (id) => {
+      const link = fakeLinks.get(id);
+      if (!link) throw Object.assign(new Error('not found'), { error: { description: 'not found' } });
+      return link;
+    },
+    cancel: async (id) => {
+      const link = fakeLinks.get(id);
+      link.status = 'cancelled';
+      return link;
+    },
+  },
   orders: {
     create: async ({ amount }) => {
       rzpCounter += 1;
@@ -195,4 +215,14 @@ module.exports = {
   customerWithCart,
   stockOf,
   newKey: () => crypto.randomBytes(12).toString('hex'),
+  fakeLinks,
+  baseUrl: () => baseUrl,
+  /** Simulate the customer paying a fake payment link in full. */
+  payFakeLink: (id) => {
+    const link = fakeLinks.get(id);
+    link.status = 'paid';
+    link.amount_paid = link.amount;
+    link.payments = [{ payment_id: `pay_${crypto.randomBytes(5).toString('hex')}` }];
+    return link;
+  },
 };

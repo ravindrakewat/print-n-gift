@@ -4,6 +4,7 @@ import { FileDown } from 'lucide-react';
 import adminService from '../../services/adminService';
 import { PageHeader, Toolbar, SearchBox, DataTable, useAdminList, useToast } from '../../components/admin/AdminUI';
 import { errorMessage, formatDate, formatINR } from '../../utils/format';
+import { t } from '../../i18n';
 
 const AdminInvoices = () => {
   const list = useAdminList(adminService.getAdminInvoices, { filterKeys: ['from', 'to'] });
@@ -27,15 +28,15 @@ const AdminInvoices = () => {
 
   return (
     <>
-      <PageHeader title="Invoices" description="GST invoices are created automatically the first time an order’s invoice is opened." />
+      <PageHeader title={t("Invoices")} description={t("GST invoices are created automatically the first time an order’s invoice is opened.")} />
       <Toolbar>
-        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder="Invoice, order, name or phone" label="Search invoices" />
+        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder={t("Invoice, order, name or phone")} label={t("Search invoices")} />
         <label className="row text-sm" style={{ gap: 6 }}>
-          From
+          {t("From")}
           <input className="input input-sm" type="date" value={query.from} onChange={(e) => set({ from: e.target.value })} style={{ width: 'auto' }} />
         </label>
         <label className="row text-sm" style={{ gap: 6 }}>
-          To
+          {t("To")}
           <input className="input input-sm" type="date" value={query.to} onChange={(e) => set({ to: e.target.value })} style={{ width: 'auto' }} />
         </label>
       </Toolbar>

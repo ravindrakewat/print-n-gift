@@ -90,6 +90,11 @@ export const getAdminReviews = async (params = {}) => {
   return response.data;
 };
 
+export const getAdminReview = async (id) => {
+  const response = await api.get(`/admin/reviews/${id}`);
+  return response.data;
+};
+
 export const updateReviewStatus = async (id, status) => {
   const response = await api.patch(`/admin/reviews/${id}/status`, { status });
   return response.data;
@@ -210,6 +215,7 @@ export default {
   updateAdminCoupon,
   deleteAdminCoupon,
   getAdminReviews,
+  getAdminReview,
   updateReviewStatus,
   deleteAdminReview,
   deleteReview: deleteAdminReview,

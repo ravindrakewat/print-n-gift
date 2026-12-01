@@ -13,11 +13,11 @@ if (process.env.NODE_ENV === 'production') {
     console.error('[Security Fatal] Production startup blocked: JWT_SECRET must be set and at least 32 characters long.');
     process.exit(1);
   }
+  // Orders are agreed through enquiries, so online payment is optional. Without keys the
+  // store runs normally; only the legacy online-payment endpoints are unavailable.
   if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-    console.error('[Security Fatal] Production startup blocked: RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must be set.');
-    process.exit(1);
-  }
-  if (!process.env.RAZORPAY_WEBHOOK_SECRET) {
+    console.warn('[Config] Razorpay keys are not set: online payment endpoints are disabled. Enquiries work normally.');
+  } else if (!process.env.RAZORPAY_WEBHOOK_SECRET) {
     console.warn('[Security Warning] RAZORPAY_WEBHOOK_SECRET is not set: Razorpay webhooks will be rejected. Payments still confirm via checkout verification, but set it for reliability.');
   }
   if (!process.env.MONGO_URI) {

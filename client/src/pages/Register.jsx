@@ -7,6 +7,7 @@ import AuthLayout from '../components/account/AuthLayout';
 import PasswordInput from '../components/account/PasswordInput';
 import { Field } from '../components/ui';
 import { errorMessage } from '../utils/format';
+import { t } from '../i18n';
 
 const RULES = [
   [/.{8,}/, 'At least 8 characters'],
@@ -67,47 +68,47 @@ const Register = () => {
 
   return (
     <AuthLayout
-      title="Create your account"
+      title={t("Create your account")}
       subtitle="Save addresses, track orders and reorder your favourites."
       footer={
         <p>
           Already have an account?{' '}
           <Link to="/login" state={location.state} className="link">
-            Sign in
+            {t("Sign in")}
           </Link>
         </p>
       }
     >
       <form onSubmit={submit} noValidate className="stack" style={{ '--stack': 'var(--space-4)' }}>
         <div className="form-grid">
-          <Field label="First name" required error={errors.firstName}>
+          <Field label={t("First name")} required error={errors.firstName}>
             <input className="input" autoComplete="given-name" value={form.firstName} onChange={set('firstName')} autoFocus />
           </Field>
-          <Field label="Last name" required error={errors.lastName}>
+          <Field label={t("Last name")} required error={errors.lastName}>
             <input className="input" autoComplete="family-name" value={form.lastName} onChange={set('lastName')} />
           </Field>
         </div>
-        <Field label="Email" required error={errors.email}>
+        <Field label={t("Email")} required error={errors.email}>
           <input className="input" type="email" inputMode="email" autoComplete="email" value={form.email} onChange={set('email')} />
         </Field>
-        <Field label="Mobile number" required error={errors.phone} hint="For delivery updates">
+        <Field label={t("Mobile number")} required error={errors.phone} hint={t("For delivery updates")}>
           <input className="input" type="tel" inputMode="numeric" maxLength={10} autoComplete="tel-national" value={form.phone} onChange={set('phone')} />
         </Field>
-        <Field label="Password" required error={errors.password}>
+        <Field label={t("Password")} required error={errors.password}>
           <PasswordInput autoComplete="new-password" value={form.password} onChange={set('password')} />
         </Field>
-        <ul className="password-rules" aria-label="Password requirements">
+        <ul className="password-rules" aria-label={t("Password requirements")}>
           {RULES.map(([re, label]) => {
             const ok = re.test(form.password);
             return (
               <li key={label} className={ok ? 'is-ok' : ''}>
-                <Check size={13} aria-hidden="true" /> {label}
+                <Check size={13} aria-hidden="true" /> {t(label)}
                 <span className="sr-only">{ok ? ' (met)' : ' (not met)'}</span>
               </li>
             );
           })}
         </ul>
-        <Field label="Confirm password" required error={errors.confirm}>
+        <Field label={t("Confirm password")} required error={errors.confirm}>
           <PasswordInput autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
         </Field>
         {error && (

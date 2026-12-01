@@ -6,6 +6,7 @@ import CatalogView from '../components/product/CatalogView';
 import { EmptyState, Skeleton } from '../components/ui';
 import { usePageTitle } from '../hooks/useCategories';
 import { Gift } from 'lucide-react';
+import { t } from '../i18n';
 
 const Category = () => {
   const { slug } = useParams();
@@ -34,9 +35,9 @@ const Category = () => {
       <div className="container page">
         <EmptyState
           icon={Gift}
-          title="Category not found"
-          message="This category may have moved. Browse everything we bake instead."
-          action={<Link to="/shop" className="btn btn-primary">Browse all products</Link>}
+          title={t("Category not found")}
+          message="This category may have moved. Browse all our personalised gifts instead."
+          action={<Link to="/shop" className="btn btn-primary">{t("Browse all products")}</Link>}
         />
       </div>
     );
@@ -46,8 +47,8 @@ const Category = () => {
     <div className="container page">
       <Breadcrumbs items={[{ label: 'Shop', link: '/shop' }, { label: category?.name || '…' }]} />
       <header className="page-hero">
-        <span className="eyebrow">Category</span>
-        {status === 'loading' ? <Skeleton width="40%" height={40} /> : <h1>{category?.name}</h1>}
+        <span className="eyebrow">{t("Category")}</span>
+        {status === 'loading' ? <Skeleton width="40%" height={40} /> : <h1>{t(category?.name)}</h1>}
         {category?.description && <p>{category.description}</p>}
       </header>
       <CatalogView fixedCategory={slug} />

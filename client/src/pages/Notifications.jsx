@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Package, CreditCard, Truck, CheckCircle2, XCircle, Tag, Trash2, CheckCheck } from 'lucide-react';
+import { Bell, Package, CreditCard, Truck, CheckCircle2, XCircle, Tag, Trash2, CheckCheck, MessagesSquare } from 'lucide-react';
 import notificationService from '../services/notificationService';
 import { usePageTitle } from '../hooks/useCategories';
 import Breadcrumbs from '../components/layout/Breadcrumbs';
 import { EmptyState, ErrorState, Pagination, Skeleton } from '../components/ui';
 import { errorMessage, formatDateTime } from '../utils/format';
+import { t } from '../i18n';
 
 const ICONS = {
   PAYMENT_SUCCESS: [CreditCard, 'success'],
@@ -20,7 +21,11 @@ const ICONS = {
   ORDER_CANCELLED: [XCircle, 'danger'],
   COUPON: [Tag, 'gold'],
   PROMOTION: [Tag, 'gold'],
+  ENQUIRY_UPDATE: [MessagesSquare, 'info'],
 };
+
+/** Enquiry notifications carry the enquiry number in referenceId ("enquiry:ENQ-…:n"). */
+const enquiryNumberOf = (n) => (n.type === 'ENQUIRY_UPDATE' && /^enquiry:(ENQ-[w-]+):/.exec(n.referenceId || '')?.[1]) || '';
 
 const Notifications = () => {
   usePageTitle('Notifications');
@@ -57,15 +62,15 @@ const Notifications = () => {
     <div className="container container-narrow page">
       <Breadcrumbs items={[{ label: 'Notifications' }]} />
       <header className="row-between page-hero" style={{ paddingBottom: 'var(--space-5)' }}>
-        <h1>Notifications</h1>
+        <h1>{t("Notifications")}</h1>
         {data?.unread > 0 && (
           <button type="button" className="btn btn-sm" onClick={() => act(() => notificationService.markAllAsRead())}>
-            <CheckCheck size={15} /> Mark all as read
+            <CheckCheck size={15} /> {t("Mark all as read")}
           </button>
         )}
       </header>
 
-      <div className="chip-row" role="group" aria-label="Filter" style={{ marginBottom: 'var(--space-5)' }}>
+      <div className="chip-row" role="group" aria-label={t("Filter")} style={{ marginBottom: 'var(--space-5)' }}>
         {[
           ['ALL', 'All'],
           ['UNREAD', `Unread${data?.unread ? ` (${data.unread})` : ''}`],
@@ -80,7 +85,7 @@ const Notifications = () => {
               setPage(1);
             }}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -94,7 +99,7 @@ const Notifications = () => {
           ))}
         </div>
       ) : data.items.length === 0 ? (
-        <EmptyState icon={Bell} title={filter === 'UNREAD' ? 'You’re all caught up' : 'No notifications yet'} message="Order and payment updates will appear here." />
+        <EmptyState icon={Bell} title={filter === 'UNREAD' ? 'You’re all caught up' : 'No notifications yet'} message="Updates on your enquiries and orders will appear here." />
       ) : (
         <>
           <ul className="notif-list">
@@ -107,17 +112,25 @@ const Notifications = () => {
                   </span>
                   <div className="notif-body">
                     <p className="notif-title">
-                      {!n.isRead && <span className="sr-only">Unread: </span>}
+                      {!n.isRead && <span className="sr-only">{t("Unread:")} </span>}
                       {n.title}
                     </p>
                     <p className="text-sm muted">{n.message}</p>
                     <p className="text-xs muted">
                       {formatDateTime(n.createdAt)}
+                      {enquiryNumberOf(n) && (
+                        <>
+                          {' · '}
+                          <Link className="link" to={`/enquiries/${enquiryNumberOf(n)}`} onClick={() => !n.isRead && notificationService.markAsRead(n._id)}>
+                            {t("View enquiry")}
+                          </Link>
+                        </>
+                      )}
                       {n.orderNumber && (
                         <>
                           {' · '}
                           <Link className="link" to={`/orders/${n.orderNumber}`} onClick={() => !n.isRead && notificationService.markAsRead(n._id)}>
-                            View order
+                            {t("View order")}
                           </Link>
                         </>
                       )}
@@ -125,11 +138,11 @@ const Notifications = () => {
                   </div>
                   <div className="notif-actions">
                     {!n.isRead && (
-                      <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => act(() => notificationService.markAsRead(n._id))} aria-label="Mark as read">
+                      <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => act(() => notificationService.markAsRead(n._id))} aria-label={t("Mark as read")}>
                         <CheckCheck size={16} />
                       </button>
                     )}
-                    <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => act(() => notificationService.deleteNotification(n._id))} aria-label="Delete notification">
+                    <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => act(() => notificationService.deleteNotification(n._id))} aria-label={t("Delete notification")}>
                       <Trash2 size={16} />
                     </button>
                   </div>

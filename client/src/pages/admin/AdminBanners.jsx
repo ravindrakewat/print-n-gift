@@ -5,6 +5,7 @@ import { PageHeader, useToast } from '../../components/admin/AdminUI';
 import { compressImage } from '../../components/admin/ProductForm';
 import { ConfirmDialog, EmptyState, ErrorState, Field, Modal, Skeleton } from '../../components/ui';
 import { errorMessage } from '../../utils/format';
+import { t } from '../../i18n';
 
 const BannerForm = ({ initial, onSubmit, onCancel }) => {
   const [f, setF] = useState({
@@ -36,7 +37,7 @@ const BannerForm = ({ initial, onSubmit, onCancel }) => {
   return (
     <form onSubmit={submit} className="stack" noValidate>
       <div className="banner-preview">
-        {f.imageUrl ? <img src={f.imageUrl} alt="" /> : <span className="muted text-sm">Image preview</span>}
+        {f.imageUrl ? <img src={f.imageUrl} alt="" /> : <span className="muted text-sm">{t("Image preview")}</span>}
         <div>
           <strong>{f.title || 'Your headline'}</strong>
           {f.subtitle && <span>{f.subtitle}</span>}
@@ -44,7 +45,7 @@ const BannerForm = ({ initial, onSubmit, onCancel }) => {
       </div>
       <div className="row" style={{ flexWrap: 'wrap' }}>
         <label className="btn btn-sm">
-          <ImagePlus size={15} /> Upload image
+          <ImagePlus size={15} /> {t("Upload image")}
           <input
             type="file"
             accept="image/*"
@@ -61,27 +62,27 @@ const BannerForm = ({ initial, onSubmit, onCancel }) => {
             }}
           />
         </label>
-        <span className="text-xs muted">Wide images (about 2000 × 900) work best.</span>
+        <span className="text-xs muted">{t("Wide images (about 2000 × 900) work best.")}</span>
       </div>
       <div className="form-grid">
-        <Field label="…or image link" className="span-2">
+        <Field label={t("…or image link")} className="span-2">
           <input className="input" type="url" value={f.imageUrl.startsWith('data:') ? '' : f.imageUrl} onChange={set('imageUrl')} placeholder="https://" />
         </Field>
-        <Field label="Headline" required className="span-2">
+        <Field label={t("Headline")} required className="span-2">
           <input className="input" value={f.title} onChange={set('title')} maxLength={150} />
         </Field>
-        <Field label="Subtitle" className="span-2">
+        <Field label={t("Subtitle")} className="span-2">
           <input className="input" value={f.subtitle} onChange={set('subtitle')} maxLength={300} />
         </Field>
-        <Field label="Button link" hint="A page on your site like /shop, or a full https:// link">
+        <Field label={t("Button link")} hint={t("A page on your site like /shop, or a full https:// link")}>
           <input className="input" value={f.linkUrl} onChange={set('linkUrl')} />
         </Field>
-        <Field label="Order" hint="Lower shows first">
+        <Field label={t("Order")} hint={t("Lower shows first")}>
           <input className="input" type="number" value={f.position} onChange={set('position')} />
         </Field>
       </div>
       <label className="switch">
-        <input type="checkbox" role="switch" checked={f.isActive} onChange={set('isActive')} /> Show on home page
+        <input type="checkbox" role="switch" checked={f.isActive} onChange={set('isActive')} /> {t("Show on home page")}
       </label>
       {error && (
         <p className="alert alert-danger" role="alert">
@@ -90,7 +91,7 @@ const BannerForm = ({ initial, onSubmit, onCancel }) => {
       )}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {busy && <span className="spinner" aria-hidden="true" />} Save banner
@@ -163,11 +164,11 @@ const AdminBanners = () => {
   return (
     <>
       <PageHeader
-        title="Home page banners"
-        description="Slides in the hero carousel. With no active banners, the built-in slides are shown."
+        title={t("Home page banners")}
+        description={t("Slides in the hero carousel. With no active banners, the built-in slides are shown.")}
         actions={
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing('new')}>
-            <Plus size={16} /> New banner
+            <Plus size={16} /> {t("New banner")}
           </button>
         }
       />
@@ -181,7 +182,7 @@ const AdminBanners = () => {
         </div>
       ) : rows.length === 0 ? (
         <div className="card">
-          <EmptyState icon={ImagePlus} title="No banners yet" message="Add a banner to feature a collection or offer on the home page." />
+          <EmptyState icon={ImagePlus} title={t("No banners yet")} message="Add a banner to feature a collection or offer on the home page." />
         </div>
       ) : (
         <ul className="banner-grid list-plain">
@@ -199,7 +200,7 @@ const AdminBanners = () => {
                 </p>
                 <div className="row" style={{ gap: 4 }}>
                   <button type="button" className="btn btn-sm" onClick={() => setEditing(b)}>
-                    <Pencil size={14} /> Edit
+                    <Pencil size={14} /> {t("Edit")}
                   </button>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => toggle(b)} disabled={busy === b._id}>
                     {b.isActive ? <EyeOff size={14} /> : <Eye size={14} />} {b.isActive ? 'Hide' : 'Show'}
@@ -218,7 +219,7 @@ const AdminBanners = () => {
       </Modal>
       <ConfirmDialog
         open={Boolean(deleting)}
-        title="Delete this banner?"
+        title={t("Delete this banner?")}
         message={deleting?.title}
         confirmLabel="Delete"
         tone="danger"

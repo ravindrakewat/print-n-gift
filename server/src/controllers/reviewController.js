@@ -1,5 +1,6 @@
 const reviewService = require('../services/reviewService');
 const { sendSuccess } = require('../utils/apiResponse');
+const { withReviewImageUrls } = require('../utils/media');
 
 const getProductReviews = async (req, res, next) => {
   try {
@@ -7,7 +8,7 @@ const getProductReviews = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: 'Product reviews fetched successfully',
-      data: reviews,
+      data: reviews.map((r) => withReviewImageUrls(r, req)),
       pagination,
     });
   } catch (error) {

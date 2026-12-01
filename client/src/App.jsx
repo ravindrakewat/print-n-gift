@@ -7,6 +7,10 @@ import PageLoader from './components/common/PageLoader';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import Toast from './components/common/Toast';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import WhatsAppButton from './components/common/WhatsAppButton';
+import Tracking from './components/common/Tracking';
+import { QuickEnquiryProvider } from './components/enquiry/QuickEnquiry';
+import { LanguageProvider, useT, t } from './i18n';
 
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
@@ -20,7 +24,10 @@ const ProductDetails = lazy(() => import('./pages/ProductDetails'));
 const SearchResults = lazy(() => import('./pages/SearchResults'));
 const Cart = lazy(() => import('./pages/Cart'));
 const Wishlist = lazy(() => import('./pages/Wishlist'));
-const Checkout = lazy(() => import('./pages/Checkout'));
+const Enquiry = lazy(() => import('./pages/Enquiry'));
+const EnquirySuccess = lazy(() => import('./pages/EnquirySuccess'));
+const MyEnquiriesList = lazy(() => import('./pages/MyEnquiries').then((m) => ({ default: m.MyEnquiriesList })));
+const MyEnquiryDetail = lazy(() => import('./pages/MyEnquiries').then((m) => ({ default: m.MyEnquiryDetail })));
 const OrderSuccess = lazy(() => import('./pages/OrderSuccess'));
 const PaymentFailed = lazy(() => import('./pages/PaymentFailed'));
 const Login = lazy(() => import('./pages/Login'));
@@ -32,10 +39,19 @@ const OrderHistory = lazy(() => import('./pages/OrderHistory'));
 const OrderDetail = lazy(() => import('./pages/OrderDetail'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const NotFound = lazy(() => import('./pages/NotFound'));
+const Legal = lazy(() => import('./pages/Legal'));
+const Contact = lazy(() => import('./pages/Contact'));
+const Hoarding = lazy(() => import('./pages/Hoarding'));
+const PaymentStatus = lazy(() => import('./pages/PaymentStatus'));
 
 // Route-based code splitting for Admin Panel
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminEnquiries = lazy(() => import('./pages/admin/AdminEnquiries'));
+const AdminEnquiryDetail = lazy(() => import('./pages/admin/AdminEnquiryDetail'));
+const AdminWalkIn = lazy(() => import('./pages/admin/AdminWalkIn'));
+const AdminJobs = lazy(() => import('./pages/admin/AdminJobs'));
+const AdminReceipt = lazy(() => import('./pages/admin/AdminReceipt'));
 const AdminProducts = lazy(() => import('./pages/admin/AdminProducts'));
 const AdminProductCreate = lazy(() => import('./pages/admin/AdminProductCreate'));
 const AdminProductEdit = lazy(() => import('./pages/admin/AdminProductEdit'));
@@ -59,7 +75,7 @@ function CustomerLayout({ children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <a href="#main" className="skip-link">
-        Skip to content
+        {t('Skip to content')}
       </a>
       <AnnouncementBar />
       <Header />
@@ -68,6 +84,7 @@ function CustomerLayout({ children }) {
         <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
       </main>
       <Footer />
+      <WhatsAppButton />
     </div>
   );
 }
@@ -75,12 +92,36 @@ function CustomerLayout({ children }) {
 function App() {
   return (
     <ErrorBoundary>
+      <LanguageProvider>
+        <AppShell />
+      </LanguageProvider>
+    </ErrorBoundary>
+  );
+}
+
+/** Everything below re-renders when the language changes, so all text switches at once. */
+function AppShell() {
+  useT();
+  return (
+    <>
       <AuthProvider>
         <CartProvider>
           <WishlistProvider>
-            <Router>
+            <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <Tracking />
+              <QuickEnquiryProvider>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
+                  {/* Printable receipt: admin only, without the admin layout. */}
+                  <Route
+                    path="/admin/receipt/:enquiryNumber"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin', 'ADMIN']}>
+                        <AdminReceipt />
+                      </ProtectedRoute>
+                    }
+                  />
+
                   {/* Admin Area (Protected & Separated Layout) */}
                   <Route
                     path="/admin"
@@ -92,6 +133,10 @@ function App() {
                   >
                     <Route index element={<Navigate to="/admin/dashboard" replace />} />
                     <Route path="dashboard" element={<AdminDashboard />} />
+                    <Route path="enquiries" element={<AdminEnquiries />} />
+                    <Route path="enquiries/new" element={<AdminWalkIn />} />
+                    <Route path="enquiries/:enquiryNumber" element={<AdminEnquiryDetail />} />
+                    <Route path="jobs" element={<AdminJobs />} />
                     <Route path="products" element={<AdminProducts />} />
                     <Route path="products/new" element={<AdminProductCreate />} />
                     <Route path="products/:id/edit" element={<AdminProductEdit />} />
@@ -129,11 +174,30 @@ function App() {
                           <Route path="/forgot-password" element={<ForgotPassword />} />
                           <Route path="/reset-password" element={<ResetPassword />} />
 
+                          <Route path="/enquiry" element={<Enquiry />} />
+                          <Route path="/contact" element={<Contact />} />
+                          <Route path="/hoarding" element={<Hoarding />} />
+                          <Route path="/category/hoarding-signage" element={<Navigate to="/hoarding" replace />} />
+                          <Route path="/payment-status" element={<PaymentStatus />} />
+                          <Route path="/privacy-policy" element={<Legal page="privacy" />} />
+                          <Route path="/terms" element={<Legal page="terms" />} />
+                          <Route path="/refund-policy" element={<Legal page="refund" />} />
+                          <Route path="/enquiry-sent/:enquiryNumber" element={<EnquirySuccess />} />
+                          {/* Orders are agreed with the team after an enquiry; there is no direct checkout. */}
+                          <Route path="/checkout" element={<Navigate to="/enquiry?from=cart" replace />} />
                           <Route
-                            path="/checkout"
+                            path="/enquiries"
                             element={
                               <ProtectedRoute>
-                                <Checkout />
+                                <MyEnquiriesList />
+                              </ProtectedRoute>
+                            }
+                          />
+                          <Route
+                            path="/enquiries/:enquiryNumber"
+                            element={
+                              <ProtectedRoute>
+                                <MyEnquiryDetail />
                               </ProtectedRoute>
                             }
                           />
@@ -193,12 +257,13 @@ function App() {
                   />
                 </Routes>
               </Suspense>
+              </QuickEnquiryProvider>
               <Toast />
             </Router>
           </WishlistProvider>
         </CartProvider>
       </AuthProvider>
-    </ErrorBoundary>
+    </>
   );
 }
 

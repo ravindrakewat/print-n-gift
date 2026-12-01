@@ -7,6 +7,7 @@ import AuthLayout from '../components/account/AuthLayout';
 import PasswordInput from '../components/account/PasswordInput';
 import { Field } from '../components/ui';
 import { errorMessage } from '../utils/format';
+import { t } from '../i18n';
 
 const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
@@ -42,26 +43,26 @@ const ResetPassword = () => {
   const footer = (
     <p>
       <Link to="/forgot-password" className="link">
-        Request a new link
+        {t("Request a new link")}
       </Link>
     </p>
   );
 
   if (!/^[a-f0-9]{64}$/.test(token)) {
     return (
-      <AuthLayout title="Link not valid" footer={footer}>
-        <p className="muted">This password reset link is incomplete or invalid. Please request a new one.</p>
+      <AuthLayout title={t("Link not valid")} footer={footer}>
+        <p className="muted">{t("This password reset link is incomplete or invalid. Please request a new one.")}</p>
       </AuthLayout>
     );
   }
 
   return (
-    <AuthLayout title="Choose a new password" footer={footer}>
+    <AuthLayout title={t("Choose a new password")} footer={footer}>
       <form onSubmit={submit} noValidate className="stack" style={{ '--stack': 'var(--space-4)' }}>
-        <Field label="New password" error={errors.password} hint="At least 8 characters, with upper- and lower-case letters and a number">
+        <Field label={t("New password")} error={errors.password} hint={t("At least 8 characters, with upper- and lower-case letters and a number")}>
           <PasswordInput autoComplete="new-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} autoFocus />
         </Field>
-        <Field label="Confirm new password" error={errors.confirm}>
+        <Field label={t("Confirm new password")} error={errors.confirm}>
           <PasswordInput autoComplete="new-password" value={form.confirm} onChange={(e) => setForm((f) => ({ ...f, confirm: e.target.value }))} />
         </Field>
         {error && (

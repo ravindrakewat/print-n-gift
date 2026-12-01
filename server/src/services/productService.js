@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { Product, Category } = require('../models');
 const ApiError = require('../utils/ApiError');
+const { stub, stubImages, stubStrings } = require('../utils/mediaQuery');
 
 // Public Catalog API with Filters, Whitelisted Sorting, Search, and Pagination
 const getPublicProductsCatalog = async (queryParams = {}) => {
@@ -61,15 +62,22 @@ const getPublicProductsCatalog = async (queryParams = {}) => {
   const sort = sortOptionMap[queryParams.sort] || { createdAt: -1 };
 
   const [productsRaw, total] = await Promise.all([
-    Product.find(filter)
-      .select('name slug shortDescription thumbnail images sellingPrice mrp category averageRating reviewCount stockQuantity lowStockThreshold trackInventory isFeatured updatedAt')
-      // Cards show at most two images (primary + hover); skip the rest of the gallery.
-      .slice('images', 2)
-      .populate('category', 'name slug')
-      .sort(sort)
-      .skip(skip)
-      .limit(limit)
-      .lean(),
+    // Aggregation so inline images are replaced by short stubs on the database server
+    // (see utils/mediaQuery.js). Cards show at most two images (primary + hover).
+    Product.aggregate([
+      { $match: filter },
+      { $sort: { ...sort, _id: -1 } },
+      { $skip: skip },
+      { $limit: limit },
+      {
+        $project: {
+          name: 1, slug: 1, shortDescription: 1, sellingPrice: 1, priceUnit: 1, mrp: 1, category: 1, averageRating: 1, reviewCount: 1,
+          stockQuantity: 1, lowStockThreshold: 1, trackInventory: 1, isFeatured: 1, updatedAt: 1,
+          thumbnail: stub('$thumbnail'),
+          images: stubImages(2),
+        },
+      },
+    ]).then((docs) => Product.populate(docs, { path: 'category', select: 'name slug' })),
     Product.countDocuments(filter),
   ]);
 
@@ -89,6 +97,7 @@ const getPublicProductsCatalog = async (queryParams = {}) => {
       shortDescription: prod.shortDescription || '',
       updatedAt: prod.updatedAt,
       sellingPrice: prod.sellingPrice,
+      priceUnit: prod.priceUnit || 'PIECE',
       mrp: prod.mrp,
       category: prod.category,
       averageRating: prod.averageRating,
@@ -120,10 +129,29 @@ const getPublicProductBySlug = async (slugOrId) => {
     ? { $or: [{ _id: slugOrId }, { slug: slugOrId.toLowerCase() }], isActive: true }
     : { slug: slugOrId.toLowerCase(), isActive: true };
 
-  const product = await Product.findOne(filter)
-    .populate('category', 'name slug description')
-    .populate('subCategory', 'name slug')
-    .lean();
+  // Aggregation keeps inline images in the database (stubs only); they are served by /api/media.
+  const match = isObjectId
+    ? { $or: [{ _id: new mongoose.Types.ObjectId(slugOrId) }, { slug: slugOrId.toLowerCase() }], isActive: true }
+    : filter;
+  const [found] = await Product.aggregate([
+    { $match: match },
+    { $limit: 1 },
+    {
+      $addFields: {
+        thumbnail: stub('$thumbnail'),
+        images: stubImages(),
+        promoSliderImages: stubStrings('$promoSliderImages'),
+        botanicalAnimatedImage: stub('$botanicalAnimatedImage'),
+      },
+    },
+    { $project: { costPrice: 0 } },
+  ]);
+  const product = found
+    ? await Product.populate(found, [
+        { path: 'category', select: 'name slug description' },
+        { path: 'subCategory', select: 'name slug' },
+      ])
+    : null;
 
   if (!product) {
     throw new ApiError(404, 'Product not found');

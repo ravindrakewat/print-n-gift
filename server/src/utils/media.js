@@ -22,7 +22,12 @@ const rewriteProductMedia = (product, req) => {
   const id = String(product._id);
   const out = { ...product };
 
-  if (isDataUri(out.thumbnail)) out.thumbnail = mediaUrl(base, 'products', id, 'thumb', product);
+  if (isDataUri(out.thumbnail)) {
+    // The admin form saves the first gallery photo as the thumbnail too. Point both at the same
+    // URL so the storefront gallery can de-duplicate them (and the browser caches one file).
+    const same = Array.isArray(product.images) ? product.images.findIndex((img) => img && img.url === product.thumbnail) : -1;
+    out.thumbnail = mediaUrl(base, 'products', id, same >= 0 ? `img-${same}` : 'thumb', product);
+  }
   if (Array.isArray(out.images)) {
     out.images = out.images.map((img, i) =>
       img && isDataUri(img.url) ? { ...img, url: mediaUrl(base, 'products', id, `img-${i}`, product) } : img
@@ -61,7 +66,15 @@ const decodeDataUri = (value) => {
   return { mime: m[1], buffer: Buffer.from(m[2], 'base64') };
 };
 
+/** Public URLs for a review's photos (only approved reviews are served). */
+const withReviewImageUrls = (review, req) => {
+  const base = publicBase(req);
+  const images = (review.images || []).map((img) => ({ _id: img._id, url: `${base}/api/media/reviews/${review._id}/${img._id}?v=${version(review)}` }));
+  return { ...review, images };
+};
+
 module.exports = {
+  withReviewImageUrls,
   isDataUri,
   rewriteProductMedia,
   rewriteFieldMedia,

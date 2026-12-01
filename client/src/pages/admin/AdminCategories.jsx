@@ -6,6 +6,7 @@ import { compressImage } from '../../components/admin/ProductForm';
 import { ConfirmDialog, Field, Modal } from '../../components/ui';
 import { errorMessage } from '../../utils/format';
 import API from '../../services/api';
+import { t } from '../../i18n';
 
 const slugify = (s) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
@@ -42,10 +43,10 @@ const CategoryForm = ({ initial, onSubmit, onCancel }) => {
   return (
     <form onSubmit={submit} className="stack" noValidate>
       <div className="form-grid">
-        <Field label="Name" required>
+        <Field label={t("Name")} required>
           <input className="input" value={f.name} onChange={set('name')} autoFocus />
         </Field>
-        <Field label="URL slug" hint={`/category/${f.slug || '…'}`}>
+        <Field label={t("URL slug")} hint={`/category/${f.slug || '…'}`}>
           <input
             className="input"
             value={f.slug}
@@ -55,26 +56,26 @@ const CategoryForm = ({ initial, onSubmit, onCancel }) => {
             }}
           />
         </Field>
-        <Field label="Description" className="span-2" hint="Shown at the top of the category page">
+        <Field label={t("Description")} className="span-2" hint={t("Shown at the top of the category page")}>
           <textarea className="textarea" value={f.description} onChange={set('description')} />
         </Field>
-        <Field label="Display order" hint="Lower numbers appear first">
+        <Field label={t("Display order")} hint={t("Lower numbers appear first")}>
           <input className="input" type="number" value={f.sortOrder} onChange={set('sortOrder')} />
         </Field>
         <div className="field">
-          <span className="field-label">Visibility</span>
+          <span className="field-label">{t("Visibility")}</span>
           <label className="switch">
-            <input type="checkbox" role="switch" checked={f.isActive} onChange={set('isActive')} /> Visible in store
+            <input type="checkbox" role="switch" checked={f.isActive} onChange={set('isActive')} /> {t("Visible in store")}
           </label>
         </div>
       </div>
       <div className="field">
-        <span className="field-label">Image</span>
+        <span className="field-label">{t("Image")}</span>
         <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
           {f.image && <img src={f.image} alt="" width="96" height="120" style={{ width: 96, height: 120, objectFit: 'cover', borderRadius: 10 }} />}
           <div className="stack" style={{ flex: 1, minWidth: 220, '--stack': 'var(--space-2)' }}>
             <label className="btn btn-sm" style={{ alignSelf: 'flex-start' }}>
-              <ImagePlus size={15} /> Upload image
+              <ImagePlus size={15} /> {t("Upload image")}
               <input
                 type="file"
                 accept="image/*"
@@ -91,10 +92,10 @@ const CategoryForm = ({ initial, onSubmit, onCancel }) => {
                 }}
               />
             </label>
-            <input className="input input-sm" type="url" placeholder="…or paste an image link" value={f.image.startsWith('data:') ? '' : f.image} onChange={set('image')} aria-label="Image link" />
+            <input className="input input-sm" type="url" placeholder={t("…or paste an image link")} value={f.image.startsWith('data:') ? '' : f.image} onChange={set('image')} aria-label={t("Image link")} />
             {f.image && (
               <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setF((p) => ({ ...p, image: '' }))}>
-                Remove image
+                {t("Remove image")}
               </button>
             )}
           </div>
@@ -107,7 +108,7 @@ const CategoryForm = ({ initial, onSubmit, onCancel }) => {
       )}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {busy && <span className="spinner" aria-hidden="true" />} Save category
@@ -182,11 +183,11 @@ const AdminCategories = () => {
   return (
     <>
       <PageHeader
-        title="Categories"
-        description="How products are grouped in the store."
+        title={t("Categories")}
+        description={t("How products are grouped in the store.")}
         actions={
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing('new')}>
-            <Plus size={16} /> Add category
+            <Plus size={16} /> {t("Add category")}
           </button>
         }
       />

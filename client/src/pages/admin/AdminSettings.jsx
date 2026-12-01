@@ -4,6 +4,8 @@ import { PageHeader, Panel, useToast } from '../../components/admin/AdminUI';
 import { INDIAN_STATES } from '../../components/account/AddressForm';
 import { ErrorState, Field, Skeleton } from '../../components/ui';
 import { errorMessage } from '../../utils/format';
+import { Plus, Trash2, Users } from 'lucide-react';
+import { useT } from '../../i18n';
 
 /** GST state codes, used to fill in the code when a state is chosen. */
 const GST_STATE_CODES = {
@@ -18,17 +20,67 @@ const GST_STATE_CODES = {
 const listToText = (a) => (Array.isArray(a) ? a.join(', ') : '');
 const textToList = (s) => s.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
 
-const Switch = ({ label, checked, onChange, hint }) => (
-  <label className="switch">
-    <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-    <span>
-      {label}
-      {hint && <span className="field-hint" style={{ display: 'block', fontWeight: 400 }}>{hint}</span>}
-    </span>
-  </label>
-);
+const Switch = ({ label, checked, onChange, hint }) => {
+  const { t } = useT();
+  return (
+    <label className="switch">
+      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {t(label)}
+        {hint && <span className="field-hint" style={{ display: 'block', fontWeight: 400 }}>{t(hint)}</span>}
+      </span>
+    </label>
+  );
+};
+
+/** Installation teams: name, leader and leader's mobile (job cards go to this number on WhatsApp). */
+const TeamsPanel = ({ teams, onChange }) => {
+  const { t } = useT();
+  const update = (i, k, v) => onChange(teams.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  return (
+    <div id="teams">
+      <Panel title="Installation teams">
+        <p className="text-sm muted" style={{ marginBottom: 'var(--space-3)' }}>
+          {t('Add each team and its leader’s mobile. On an order you pick the team, and the job card (address, map, size, date) goes to the leader on WhatsApp.')}
+        </p>
+        <div className="stack">
+          {teams.map((team, i) => (
+            <div key={team._id || `new-${i}`} className="work-box">
+              <div className="row-between">
+                <p className="work-box-title">
+                  <Users size={15} aria-hidden="true" /> {team.name || t('Team {n}', { n: i + 1 })}
+                </p>
+                <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => onChange(teams.filter((_, j) => j !== i))} aria-label={t('Remove team')}>
+                  <Trash2 size={15} />
+                </button>
+              </div>
+              <div className="form-grid">
+                <Field label="Team name" required>
+                  <input className="input" value={team.name} maxLength={60} onChange={(e) => update(i, 'name', e.target.value)} placeholder={t('e.g. Team A')} />
+                </Field>
+                <Field label="Leader name">
+                  <input className="input" value={team.leaderName} maxLength={80} onChange={(e) => update(i, 'leaderName', e.target.value)} />
+                </Field>
+                <Field label="Leader mobile (WhatsApp)">
+                  <input className="input" type="tel" inputMode="tel" value={team.leaderPhone} maxLength={16} onChange={(e) => update(i, 'leaderPhone', e.target.value)} placeholder="98765 43210" />
+                </Field>
+                <Field label="Members" hint="Optional, e.g. Raju, Sonu, Amit">
+                  <input className="input" value={team.members} maxLength={300} onChange={(e) => update(i, 'members', e.target.value)} />
+                </Field>
+              </div>
+            </div>
+          ))}
+          <button type="button" className="btn btn-sm" onClick={() => onChange([...teams, { name: '', leaderName: '', leaderPhone: '', members: '' }])} style={{ alignSelf: 'flex-start' }}>
+            <Plus size={15} /> {t('Add team')}
+          </button>
+        </div>
+      </Panel>
+    </div>
+  );
+};
 
 const AdminSettings = () => {
+  const { t } = useT();
   const [f, setF] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,6 +95,14 @@ const AdminSettings = () => {
         storeName: s.storeName || '',
         supportEmail: s.supportEmail || '',
         supportPhone: s.supportPhone || '',
+        whatsappNumber: s.whatsappNumber || '',
+        enquiryResponseHours: s.enquiryResponseHours ?? 24,
+        enquiryAlertEmail: s.enquiryAlertEmail || '',
+        metaPixelId: s.metaPixelId || '',
+        instagram: s.socialLinks?.instagram || '',
+        facebook: s.socialLinks?.facebook || '',
+        youtube: s.socialLinks?.youtube || '',
+        linkedin: s.socialLinks?.linkedin || '',
         freeShippingThreshold: s.freeShippingThreshold ?? 999,
         defaultShippingCharge: s.defaultShippingCharge ?? 50,
         minOrderValue: s.minOrderValue ?? 0,
@@ -65,6 +125,7 @@ const AdminSettings = () => {
         invoiceContactEmail: s.invoiceContactEmail || '',
         invoiceContactPhone: s.invoiceContactPhone || '',
         pricesIncludeTax: s.pricesIncludeTax !== false,
+        teams: (s.teams || []).map((x) => ({ _id: x._id, name: x.name || '', leaderName: x.leaderName || '', leaderPhone: x.leaderPhone || '', members: x.members || '' })),
       });
     } catch (err) {
       setError(errorMessage(err, 'Could not load settings.'));
@@ -74,6 +135,10 @@ const AdminSettings = () => {
   useEffect(() => {
     load();
   }, []);
+  // Opened from a "Teams" link: scroll to the teams section once loaded.
+  useEffect(() => {
+    if (f && window.location.hash === '#teams') document.getElementById('teams')?.scrollIntoView({ behavior: 'smooth' });
+  }, [Boolean(f)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!f) return <Skeleton height={400} radius="var(--radius-md)" />;
@@ -85,6 +150,11 @@ const AdminSettings = () => {
 
   const save = async (e) => {
     e.preventDefault();
+    const waDigits = f.whatsappNumber.replace(/D/g, '');
+    if (waDigits && !(waDigits.length === 10 || (waDigits.length === 12 && waDigits.startsWith('91')))) {
+      toast('Enter the WhatsApp number as 10 digits, e.g. 98765 43210.', 'error');
+      return;
+    }
     if (f.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(f.gstin.trim().toUpperCase())) {
       toast('That GSTIN doesn’t look valid (15 characters, e.g. 27ABCDE1234F1Z5).', 'error');
       return;
@@ -95,6 +165,11 @@ const AdminSettings = () => {
         storeName: f.storeName.trim(),
         supportEmail: f.supportEmail.trim(),
         supportPhone: f.supportPhone.trim(),
+        whatsappNumber: f.whatsappNumber.trim(),
+        enquiryResponseHours: Math.min(168, Math.max(1, Number(f.enquiryResponseHours) || 24)),
+        enquiryAlertEmail: f.enquiryAlertEmail.trim(),
+        metaPixelId: f.metaPixelId.trim(),
+        socialLinks: { instagram: f.instagram.trim(), facebook: f.facebook.trim(), youtube: f.youtube.trim(), linkedin: f.linkedin.trim() },
         freeShippingThreshold: Number(f.freeShippingThreshold) || 0,
         defaultShippingCharge: Number(f.defaultShippingCharge) || 0,
         minOrderValue: Number(f.minOrderValue) || 0,
@@ -122,6 +197,7 @@ const AdminSettings = () => {
         invoiceContactEmail: f.invoiceContactEmail.trim(),
         invoiceContactPhone: f.invoiceContactPhone.trim(),
         pricesIncludeTax: f.pricesIncludeTax,
+        teams: f.teams.filter((x) => x.name.trim() || x.leaderPhone.trim()),
       });
       toast('Settings saved');
       await load();
@@ -134,7 +210,7 @@ const AdminSettings = () => {
 
   return (
     <form onSubmit={save} noValidate>
-      <PageHeader title="Store settings" description="Changes apply to the storefront, checkout and new invoices immediately." />
+      <PageHeader title="Store settings" description="Changes apply to the storefront, enquiries and new invoices immediately." />
       <div className="admin-grid-2">
         <div>
           <Panel title="Store & contact">
@@ -148,6 +224,40 @@ const AdminSettings = () => {
               <Field label="Support phone">
                 <input className="input" type="tel" value={f.supportPhone} onChange={set('supportPhone')} />
               </Field>
+            </div>
+          </Panel>
+
+          <Panel title="Enquiries & WhatsApp">
+            <div className="form-grid">
+              <Field label="WhatsApp business number" hint="10-digit mobile. Shows a “Chat on WhatsApp” button across the store.">
+                <input className="input" type="tel" inputMode="tel" value={f.whatsappNumber} onChange={set('whatsappNumber')} placeholder="98765 43210" />
+              </Field>
+              <Field label="We reply within (hours)" hint="Promised to customers after they send an enquiry">
+                <input className="input" type="number" min="1" max="168" value={f.enquiryResponseHours} onChange={set('enquiryResponseHours')} />
+              </Field>
+              <Field label="Send new-enquiry alerts to" hint="Email for instant alerts (needs SMTP settings on the server). Defaults to the support email." className="span-2">
+                <input className="input" type="email" value={f.enquiryAlertEmail} onChange={set('enquiryAlertEmail')} placeholder={f.supportEmail || 'team@yourdomain.in'} />
+              </Field>
+            </div>
+          </Panel>
+
+          <Panel title="Meta ads (Facebook & Instagram)">
+            <Field label="Meta Pixel ID" hint="From Meta Events Manager → Data sources. Tracks page views, product views, quote list adds, WhatsApp clicks and enquiries (as Leads). Leave empty to turn off.">
+              <input className="input" inputMode="numeric" value={f.metaPixelId} onChange={set('metaPixelId')} placeholder="e.g. 123456789012345" />
+            </Field>
+            <p className="text-xs muted" style={{ marginTop: 'var(--space-3)' }}>
+              {t('Tip: add UTM tags to your ad links (e.g. ?utm_source=facebook&utm_campaign=diwali) — each enquiry then shows which ad it came from.')}
+            </p>
+          </Panel>
+
+          <Panel title="Social media">
+            <p className="text-sm muted" style={{ marginBottom: 'var(--space-3)' }}>{t('Full links, e.g. https://instagram.com/yourpage. Icons appear in the store footer.')}</p>
+            <div className="form-grid">
+              {[['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['linkedin', 'LinkedIn']].map(([k, label]) => (
+                <Field key={k} label={label}>
+                  <input className="input" type="url" inputMode="url" value={f[k]} onChange={set(k)} placeholder="https://" />
+                </Field>
+              ))}
             </div>
           </Panel>
 
@@ -182,6 +292,8 @@ const AdminSettings = () => {
         </div>
 
         <div>
+          <TeamsPanel teams={f.teams} onChange={(teams) => setF((p) => ({ ...p, teams }))} />
+
           <Panel title="Payments">
             <div className="stack">
               <Switch label="Online payments (Razorpay)" checked={f.prepaidAvailable} onChange={set('prepaidAvailable')} />
@@ -191,7 +303,7 @@ const AdminSettings = () => {
 
           <Panel title="Invoices & GST">
             <p className="text-sm muted" style={{ marginBottom: 'var(--space-4)' }}>
-              Printed on every tax invoice. Existing invoices keep the details they were issued with.
+              {t('Printed on every tax invoice. Existing invoices keep the details they were issued with.')}
             </p>
             <div className="form-grid">
               <Field label="Legal business name" className="span-2">
@@ -214,7 +326,7 @@ const AdminSettings = () => {
               </Field>
               <Field label="State" hint={f.stateCode ? `GST state code ${f.stateCode}` : undefined} className="span-2">
                 <select className="select" value={f.state} onChange={set('state')}>
-                  <option value="">Choose a state</option>
+                  <option value="">{t('Choose a state')}</option>
                   {INDIAN_STATES.map((s) => (
                     <option key={s} value={s}>
                       {s}
@@ -240,10 +352,10 @@ const AdminSettings = () => {
       </div>
       <div className="admin-form-actions">
         <button type="button" className="btn" onClick={load} disabled={busy}>
-          Discard changes
+          {t('Discard changes')}
         </button>
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy && <span className="spinner" aria-hidden="true" />} Save settings
+          {busy && <span className="spinner" aria-hidden="true" />} {t('Save settings')}
         </button>
       </div>
       {toastNode}

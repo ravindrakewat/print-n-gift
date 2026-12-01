@@ -2,21 +2,26 @@ import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Star, Minus, Plus, X, ChevronLeft, ChevronRight, AlertTriangle, RefreshCw } from 'lucide-react';
 import { formatINR, discountPercent } from '../../utils/format';
+import { ENQUIRY_STATUS } from '../../utils/enquiry';
+import { useT } from '../../i18n';
 
 /* ─── Price ─────────────────────────────────────────────── */
-export const Price = ({ price, mrp, size = 'md', showOff = true }) => {
+export const Price = ({ price, mrp, size = 'md', showOff = true, from = false, unit }) => {
+  const { t } = useT();
   const off = discountPercent(price, mrp);
   const fontSize = size === 'lg' ? 'var(--text-2xl)' : size === 'sm' ? 'var(--text-sm)' : undefined;
   return (
     <span className="price" style={fontSize ? { fontSize } : undefined}>
+      {from && <span className="price-from">{t('From')}</span>}
       <span className="price-current">{formatINR(price)}</span>
+      {unit === 'SQFT' && <span className="price-unit">{t('/ sq ft')}</span>}
       {off > 0 && (
         <>
           <span className="price-mrp">
             <span className="sr-only">Original price </span>
             {formatINR(mrp)}
           </span>
-          {showOff && <span className="price-off">{off}% off</span>}
+          {showOff && <span className="price-off">{t('{off}% off', { off })}</span>}
         </>
       )}
     </span>
@@ -25,9 +30,10 @@ export const Price = ({ price, mrp, size = 'md', showOff = true }) => {
 
 /* ─── Rating ────────────────────────────────────────────── */
 export const Rating = ({ value = 0, count, size = 14, showValue = true }) => {
+  const { t } = useT();
   const rounded = Math.round((Number(value) || 0) * 2) / 2;
   if (!count) {
-    return <span className="rating muted text-sm">No reviews yet</span>;
+    return <span className="rating muted text-sm">{t('No reviews yet')}</span>;
   }
   return (
     <span className="rating" aria-label={`Rated ${(Number(value) || 0).toFixed(1)} out of 5 from ${count} review${count === 1 ? '' : 's'}`}>
@@ -70,6 +76,7 @@ export const Spinner = ({ label = 'Loading' }) => (
 export const Modal = ({ open, onClose, title, children, footer, size }) => {
   const titleId = useId();
   const ref = useRef(null);
+  const { t } = useT();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -106,7 +113,7 @@ export const Modal = ({ open, onClose, title, children, footer, size }) => {
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div ref={ref} className={`modal ${size === 'lg' ? 'modal-lg' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="modal-header">
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId}>{t(title)}</h2>
           <button type="button" className="btn btn-ghost btn-icon btn-sm modal-close" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
@@ -120,7 +127,9 @@ export const Modal = ({ open, onClose, title, children, footer, size }) => {
 };
 
 /* ─── Confirm dialog ────────────────────────────────────── */
-export const ConfirmDialog = ({ open, title, message, confirmLabel = 'Confirm', tone = 'primary', busy = false, onConfirm, onCancel, children }) => (
+export const ConfirmDialog = ({ open, title, message, confirmLabel = 'Confirm', tone = 'primary', busy = false, onConfirm, onCancel, children }) => {
+  const { t } = useT();
+  return (
   <Modal
     open={open}
     onClose={busy ? undefined : onCancel}
@@ -128,48 +137,55 @@ export const ConfirmDialog = ({ open, title, message, confirmLabel = 'Confirm', 
     footer={
       <>
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button type="button" className={`btn ${tone === 'danger' ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={busy}>
           {busy && <span className="spinner" aria-hidden="true" />}
-          {confirmLabel}
+          {t(confirmLabel)}
         </button>
       </>
     }
   >
-    {message && <p className="muted">{message}</p>}
+    {message && <p className="muted">{t(message)}</p>}
     {children}
   </Modal>
-);
+  );
+};
 
 /* ─── Empty & error states ──────────────────────────────── */
-export const EmptyState = ({ icon: Icon, title, message, action }) => (
+export const EmptyState = ({ icon: Icon, title, message, action }) => {
+  const { t } = useT();
+  return (
   <div className="empty-state">
     {Icon && (
       <div className="empty-state-icon" aria-hidden="true">
         <Icon size={30} />
       </div>
     )}
-    <h2>{title}</h2>
-    {message && <p>{message}</p>}
+    <h2>{t(title)}</h2>
+    {message && <p>{t(message)}</p>}
     {action && <div style={{ marginTop: 'var(--space-3)' }}>{action}</div>}
   </div>
-);
+  );
+};
 
-export const ErrorState = ({ title = 'Something went wrong', message = 'We could not load this right now.', onRetry }) => (
+export const ErrorState = ({ title = 'Something went wrong', message = 'We could not load this right now.', onRetry }) => {
+  const { t } = useT();
+  return (
   <div className="empty-state" role="alert">
     <div className="empty-state-icon" style={{ background: 'var(--color-danger-bg)', color: 'var(--color-danger)' }} aria-hidden="true">
       <AlertTriangle size={30} />
     </div>
-    <h2>{title}</h2>
-    <p>{message}</p>
+    <h2>{t(title)}</h2>
+    <p>{t(message)}</p>
     {onRetry && (
       <button type="button" className="btn btn-primary" onClick={onRetry} style={{ marginTop: 'var(--space-3)' }}>
-        <RefreshCw size={16} /> Try again
+        <RefreshCw size={16} /> {t('Try again')}
       </button>
     )}
   </div>
-);
+  );
+};
 
 /* ─── Pagination ────────────────────────────────────────── */
 const pageList = (page, pages) => {
@@ -212,6 +228,7 @@ export const Pagination = ({ page, pages, onChange }) => {
 /* ─── Form field ────────────────────────────────────────── */
 export const Field = ({ label, hint, error, required, children, id, className = '' }) => {
   const autoId = useId();
+  const { t } = useT();
   const fieldId = id || autoId;
   const child = React.Children.only(children);
   const describedBy = [hint && `${fieldId}-hint`, error && `${fieldId}-error`].filter(Boolean).join(' ') || undefined;
@@ -219,7 +236,7 @@ export const Field = ({ label, hint, error, required, children, id, className = 
     <div className={`field ${className}`}>
       {label && (
         <label className="field-label" htmlFor={fieldId}>
-          {label}
+          {t(label)}
           {required && <span className="req" aria-hidden="true">*</span>}
         </label>
       )}
@@ -231,12 +248,12 @@ export const Field = ({ label, hint, error, required, children, id, className = 
       })}
       {hint && !error && (
         <span id={`${fieldId}-hint`} className="field-hint">
-          {hint}
+          {t(hint)}
         </span>
       )}
       {error && (
         <span id={`${fieldId}-error`} className="field-error">
-          {error}
+          {t(error)}
         </span>
       )}
     </div>
@@ -269,9 +286,10 @@ const STOCK_STATUS = {
 };
 
 export const StatusBadge = ({ status, kind = 'order' }) => {
-  const map = kind === 'payment' ? PAYMENT_STATUS : kind === 'stock' ? STOCK_STATUS : ORDER_STATUS;
+  const { t } = useT();
+  const map = kind === 'payment' ? PAYMENT_STATUS : kind === 'stock' ? STOCK_STATUS : kind === 'enquiry' ? ENQUIRY_STATUS : ORDER_STATUS;
   const [label, tone] = map[status] || [String(status || '—').replace(/_/g, ' ').toLowerCase(), ''];
-  return <span className={`badge ${tone ? `badge-${tone}` : ''}`}>{label}</span>;
+  return <span className={`badge ${tone ? `badge-${tone}` : ''}`}>{t(label)}</span>;
 };
 
 export const orderStatusLabel = (status) => (ORDER_STATUS[status] || [status])[0];

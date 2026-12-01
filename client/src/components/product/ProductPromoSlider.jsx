@@ -19,8 +19,7 @@ const ProductPromoSlider = ({
   // Determine slide images:
   // 1. Custom slides prop
   // 2. Product's saved promoSliderImages from DB/Admin
-  // 3. Fallback for Sea Buckthorn
-  // 4. Fallback for other herbal products
+  // Nothing configured: the slider is hidden.
   const getSlides = () => {
     if (customSlides && customSlides.length > 0) return customSlides;
 
@@ -32,10 +31,7 @@ const ProductPromoSlider = ({
       return product.promoSliderImages;
     }
 
-    return [
-      'https://images.unsplash.com/photo-1578985545062-69928b1d9587?q=80&w=1600',
-      'https://images.unsplash.com/photo-1535254973040-607b474cb50d?q=80&w=1600',
-    ];
+    return [];
   };
 
   const slides = getSlides();
@@ -116,7 +112,7 @@ const ProductPromoSlider = ({
           >
             <img
               src={slideUrl}
-              alt={`${product?.name || 'Herbal Product'} Feature Banner ${idx + 1}`}
+              alt={`${product?.name || 'Product'} feature banner ${idx + 1}`}
               style={{
                 width: '100%',
                 height: 'auto',

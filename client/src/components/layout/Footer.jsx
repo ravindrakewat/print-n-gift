@@ -1,32 +1,61 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, Phone, Sparkles, Truck, ShieldCheck, Gift } from 'lucide-react';
+import { Mail, Phone, MessageCircle, Instagram, Facebook, Youtube, Linkedin, ArrowRight, Sparkles, Palette, BadgeIndianRupee, Users } from 'lucide-react';
 import { useCategories } from '../../hooks/useCategories';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
-import { formatINR } from '../../utils/format';
+import { whatsappLink } from '../../utils/enquiry';
+import { t } from '../../i18n';
+
+const SOCIAL = [
+  ['instagram', Instagram, 'Instagram'],
+  ['facebook', Facebook, 'Facebook'],
+  ['youtube', Youtube, 'YouTube'],
+  ['linkedin', Linkedin, 'LinkedIn'],
+];
 
 const Footer = () => {
   const { categories } = useCategories();
   const settings = useStoreSettings();
   const year = new Date().getFullYear();
+  const wa = whatsappLink(settings.whatsappNumber, "Hi Print-N-Gift! I'd like to know more about a custom order.");
+  const socials = SOCIAL.filter(([key]) => settings.socialLinks?.[key]);
 
   const promises = [
-    [Sparkles, 'Made to order', 'Printed with your photos & names'],
-    [ShieldCheck, 'Quality checked', 'Every print inspected before dispatch'],
-    [Truck, 'Free delivery', `On orders above ${formatINR(settings.freeShippingThreshold)}`],
-    [Gift, 'Gift ready', 'Gift wrap & message on request'],
+    [Sparkles, 'Made to order', 'Personalised with your photos, names & logos'],
+    [Palette, 'Free design mock-up', 'See your design before it is made'],
+    [BadgeIndianRupee, 'Pay after approval', 'No payment to send an enquiry'],
+    [Users, 'Bulk & corporate', 'Special rates for large orders'],
   ];
 
   return (
     <footer className="site-footer">
       <div className="container">
+        <div className="footer-cta">
+          <div>
+            <h2>{t("Have something special in mind?")}</h2>
+            <p>{t('Tell us your idea — we’ll share a free design mock-up and price within {hours} hours.', { hours: settings.enquiryResponseHours || 24 })}</p>
+          </div>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <Link to="/enquiry" className="btn btn-gold btn-lg">
+              {t('Start an enquiry')} <ArrowRight size={18} />
+            </Link>
+            {wa && (
+              <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-lg footer-ghost">
+                <MessageCircle size={18} /> {t("WhatsApp")}
+              </a>
+            )}
+          </div>
+        </div>
+
         <ul className="footer-promises">
           {promises.map(([Icon, title, text]) => (
             <li key={title}>
-              <Icon size={22} aria-hidden="true" />
+              <span className="footer-promise-icon" aria-hidden="true">
+                <Icon size={20} />
+              </span>
               <span>
-                <strong>{title}</strong>
-                <span>{text}</span>
+                <strong>{t(title)}</strong>
+                <span>{t(text)}</span>
               </span>
             </li>
           ))}
@@ -34,19 +63,74 @@ const Footer = () => {
 
         <div className="footer-grid">
           <div className="footer-brand">
-            <Link to="/" className="brand" aria-label="Print-N-Gift home">
+            <Link to="/" className="brand" aria-label={t("Print-N-Gift home")}>
               <img src="/logo.svg" alt="" width="48" height="48" loading="lazy" />
               <span className="brand-text">
-                <span className="brand-name">Print-N-Gift</span>
-                <span className="brand-tag">A new era of celebration</span>
+                <span className="brand-name">{t("Print-N-Gift")}</span>
+                <span className="brand-tag">{t("Personalised prints & gifts")}</span>
               </span>
             </Link>
-            <p>Custom printed mugs, photo frames, t-shirts and personalised gifts for every occasion.</p>
+            <p>{t("Personalised gifts, laser-engraved keepsakes and corporate merchandise — designed with you and made to order in India.")}</p>
+            {socials.length > 0 && (
+              <ul className="footer-social" aria-label={t("Follow us")}>
+                {socials.map(([key, Icon, label]) => (
+                  <li key={key}>
+                    <a href={settings.socialLinks[key]} target="_blank" rel="noopener noreferrer" aria-label={label}>
+                      <Icon size={18} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <nav aria-label={t("Shop")}>
+            <h2>{t("Shop")}</h2>
+            <ul>
+              <li>
+                <Link to="/shop">{t("All products")}</Link>
+              </li>
+              {categories.slice(0, 7).map((c) => (
+                <li key={c._id}>
+                  <Link to={c.slug === 'hoarding-signage' ? '/hoarding' : `/category/${c.slug}`}>{t(c.name)}</Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <nav aria-label={t("Customer care")}>
+            <h2>{t("Customer care")}</h2>
+            <ul>
+              <li>
+                <Link to="/enquiry">{t("Request a custom order")}</Link>
+              </li>
+              <li>
+                <Link to="/enquiries">{t("Track my enquiries")}</Link>
+              </li>
+              <li>
+                <Link to="/cart">{t("Quote list")}</Link>
+              </li>
+              <li>
+                <Link to="/wishlist">{t("Wishlist")}</Link>
+              </li>
+              <li>
+                <Link to="/contact">{t("Contact us")}</Link>
+              </li>
+              <li>
+                <Link to="/refund-policy">{t("Cancellation & refunds")}</Link>
+              </li>
+            </ul>
+          </nav>
+
+          <div>
+            <h2>{t("Get in touch")}</h2>
             <ul className="footer-contact">
-              {settings.supportEmail && (
+              {wa && (
                 <li>
-                  <Mail size={16} aria-hidden="true" />
-                  <a href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a>
+                  <MessageCircle size={16} aria-hidden="true" />
+                  <a href={wa} target="_blank" rel="noopener noreferrer">
+                    {t("Chat on WhatsApp")}
+                  </a>
                 </li>
               )}
               {settings.supportPhone && (
@@ -55,43 +139,30 @@ const Footer = () => {
                   <a href={`tel:${settings.supportPhone.replace(/\s/g, '')}`}>{settings.supportPhone}</a>
                 </li>
               )}
+              {settings.supportEmail && (
+                <li>
+                  <Mail size={16} aria-hidden="true" />
+                  <a href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a>
+                </li>
+              )}
+              {!wa && !settings.supportPhone && !settings.supportEmail && (
+                <li>
+                  <ArrowRight size={16} aria-hidden="true" />
+                  <Link to="/enquiry">{t("Send us an enquiry")}</Link>
+                </li>
+              )}
             </ul>
           </div>
-
-          <nav aria-label="Shop">
-            <h2>Shop</h2>
-            <ul>
-              <li>
-                <Link to="/shop">All products</Link>
-              </li>
-              {categories.slice(0, 6).map((c) => (
-                <li key={c._id}>
-                  <Link to={`/category/${c.slug}`}>{c.name}</Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <nav aria-label="Customer care">
-            <h2>Customer care</h2>
-            <ul>
-              <li>
-                <Link to="/profile">My account</Link>
-              </li>
-              <li>
-                <Link to="/orders">Track orders</Link>
-              </li>
-              <li>
-                <Link to="/wishlist">Wishlist</Link>
-              </li>
-              <li>
-                <Link to="/cart">Cart</Link>
-              </li>
-            </ul>
-          </nav>
         </div>
 
-        <p className="footer-legal">© {year} Print-N-Gift. All rights reserved.</p>
+        <div className="footer-legal">
+          <span>© {year} Print-N-Gift. {t('All rights reserved.')}</span>
+          <span className="footer-legal-links">
+            <Link to="/privacy-policy">{t("Privacy policy")}</Link>
+            <Link to="/terms">{t("Terms")}</Link>
+            <Link to="/refund-policy">{t("Refunds")}</Link>
+          </span>
+        </div>
       </div>
     </footer>
   );

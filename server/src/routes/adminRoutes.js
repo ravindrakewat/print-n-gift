@@ -18,6 +18,7 @@ const {
   updateAdminCoupon,
   deleteAdminCoupon,
   getAdminReviews,
+  getAdminReview,
   updateReviewStatus,
   deleteAdminReview,
   getAdminBanners,
@@ -52,6 +53,24 @@ router.use(preventCache);
 router.get('/dashboard', getDashboardMetrics);
 router.get('/dashboard/revenue', getRevenueTrend);
 
+// Customer enquiries (custom orders are agreed with the customer before production)
+const enquiryController = require('../controllers/enquiryController');
+router.get('/enquiries', enquiryController.adminList);
+router.post('/enquiries', enquiryController.adminCreateWalkIn);
+router.get('/enquiry-payments', enquiryController.adminPaymentHistory);
+router.get('/enquiry-payments/export', enquiryController.adminPaymentExport);
+router.get('/enquiries/:enquiryNumber', enquiryController.adminDetail);
+router.patch('/enquiries/:enquiryNumber', enquiryController.adminUpdate);
+router.post('/enquiries/:enquiryNumber/payment-links', enquiryController.adminCreatePaymentLink);
+router.post('/enquiries/:enquiryNumber/payments', enquiryController.adminRecordPayment);
+router.post('/enquiries/:enquiryNumber/payments/sync', enquiryController.adminSyncPayments);
+router.post('/enquiries/:enquiryNumber/payments/:paymentId/cancel', enquiryController.adminCancelPaymentLink);
+// Printing + installation jobs
+router.get('/jobs', enquiryController.adminListJobs);
+router.patch('/enquiries/:enquiryNumber/work', enquiryController.adminUpdateWork);
+router.post('/enquiries/:enquiryNumber/work/photos', enquiryController.adminAddWorkPhoto);
+router.delete('/enquiries/:enquiryNumber/work/photos/:photoId', enquiryController.adminRemoveWorkPhoto);
+
 // Product & Inventory Management
 router.get('/products', getAdminProducts);
 router.get('/products/:id', getAdminProductDetail);
@@ -76,6 +95,7 @@ router.delete('/coupons/:id', deleteAdminCoupon);
 
 // Review Moderation
 router.get('/reviews', getAdminReviews);
+router.get('/reviews/:id', getAdminReview);
 router.patch('/reviews/:id/status', updateReviewStatus);
 router.delete('/reviews/:id', deleteAdminReview);
 

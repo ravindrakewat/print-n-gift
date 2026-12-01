@@ -7,6 +7,7 @@ import { useStoreSettings } from '../hooks/useStoreSettings';
 import AuthLayout from '../components/account/AuthLayout';
 import { Field } from '../components/ui';
 import { errorMessage } from '../utils/format';
+import { t } from '../i18n';
 
 const ForgotPassword = () => {
   usePageTitle('Reset your password');
@@ -41,16 +42,16 @@ const ForgotPassword = () => {
     <p>
       Remembered it?{' '}
       <Link to="/login" className="link">
-        Back to sign in
+        {t("Back to sign in")}
       </Link>
     </p>
   );
 
   if (!settings.passwordResetByEmail && !devLink && !sent) {
     return (
-      <AuthLayout title="Forgot your password?" footer={footer}>
+      <AuthLayout title={t("Forgot your password?")} footer={footer}>
         <p className="muted">
-          Please contact us and we’ll help you get back into your account
+          {t("Please contact us and we’ll help you get back into your account")}
           {settings.supportEmail ? (
             <>
               {' '}
@@ -64,13 +65,13 @@ const ForgotPassword = () => {
         </p>
         {import.meta.env.DEV && (
         <details className="text-sm muted">
-          <summary style={{ cursor: 'pointer' }}>I’m testing the app locally</summary>
+          <summary style={{ cursor: 'pointer' }}>{t("I’m testing the app locally")}</summary>
           <form onSubmit={submit} noValidate className="stack" style={{ marginTop: 'var(--space-3)' }}>
-            <Field label="Email" error={error}>
+            <Field label={t("Email")} error={error}>
               <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
             <button type="submit" className="btn" disabled={busy}>
-              Get a test reset link
+              {t("Get a test reset link")}
             </button>
           </form>
         </details>
@@ -80,7 +81,7 @@ const ForgotPassword = () => {
   }
 
   return (
-    <AuthLayout title="Forgot your password?" subtitle={sent ? undefined : 'Enter your email and we’ll send you a link to choose a new one.'} footer={footer}>
+    <AuthLayout title={t("Forgot your password?")} subtitle={sent ? undefined : 'Enter your email and we’ll send you a link to choose a new one.'} footer={footer}>
       {sent ? (
         <div className="stack">
           <p className="alert alert-success" role="status">
@@ -97,7 +98,7 @@ const ForgotPassword = () => {
         </div>
       ) : (
         <form onSubmit={submit} noValidate className="stack" style={{ '--stack': 'var(--space-4)' }}>
-          <Field label="Email" error={error}>
+          <Field label={t("Email")} error={error}>
             <input className="input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
           </Field>
           {error && !email && (

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import Breadcrumbs from '../components/layout/Breadcrumbs';
 import CatalogView from '../components/product/CatalogView';
 import { usePageTitle } from '../hooks/useCategories';
+import { t } from '../i18n';
 
 const SearchResults = () => {
   const [params] = useSearchParams();
@@ -12,7 +13,7 @@ const SearchResults = () => {
     <div className="container page">
       <Breadcrumbs items={[{ label: 'Search' }]} />
       <header className="page-hero">
-        <span className="eyebrow">Search results</span>
+        <span className="eyebrow">{t("Search results")}</span>
         <h1>{query ? <>Results for “{query}”</> : 'Search our store'}</h1>
       </header>
       <CatalogView search={query} />

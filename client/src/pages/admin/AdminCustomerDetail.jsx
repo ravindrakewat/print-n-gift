@@ -5,6 +5,7 @@ import adminService from '../../services/adminService';
 import { PageHeader, Panel, DataTable, StatCard, useToast } from '../../components/admin/AdminUI';
 import { ConfirmDialog, ErrorState, Skeleton, StatusBadge } from '../../components/ui';
 import { errorMessage, formatDate, formatINR } from '../../utils/format';
+import { t } from '../../i18n';
 
 const COUNTED = ['PLACED', 'CONFIRMED', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED'];
 
@@ -65,12 +66,12 @@ const AdminCustomerDetail = () => {
         }
       />
       <div className="stat-grid">
-        <StatCard label="Orders placed" value={placed.length} />
-        <StatCard label="Total spent" value={formatINR(spent)} />
-        <StatCard label="Average order" value={formatINR(placed.length ? spent / placed.length : 0)} />
+        <StatCard label={t("Orders placed")} value={placed.length} />
+        <StatCard label={t("Total spent")} value={formatINR(spent)} />
+        <StatCard label={t("Average order")} value={formatINR(placed.length ? spent / placed.length : 0)} />
       </div>
       <div className="admin-grid-2">
-        <Panel title="Orders" padded={false}>
+        <Panel title={t("Orders")} padded={false}>
           <DataTable
             rows={orders}
             empty={{ title: 'No orders yet' }}
@@ -93,21 +94,21 @@ const AdminCustomerDetail = () => {
             ]}
           />
         </Panel>
-        <Panel title="Contact">
+        <Panel title={t("Contact")}>
           <dl className="kv">
-            <dt>Email</dt>
+            <dt>{t("Email")}</dt>
             <dd>
               <a className="link" href={`mailto:${c.email}`}>
                 {c.email}
               </a>
             </dd>
-            <dt>Phone</dt>
+            <dt>{t("Phone")}</dt>
             <dd>{c.phone ? <a className="link" href={`tel:${c.phone}`}>{c.phone}</a> : '—'}</dd>
-            <dt>Status</dt>
+            <dt>{t("Status")}</dt>
             <dd>
               <span className={`badge ${c.isActive ? 'badge-success' : 'badge-danger'}`}>{c.isActive ? 'Active' : 'Deactivated'}</span>
             </dd>
-            <dt>Role</dt>
+            <dt>{t("Role")}</dt>
             <dd>{c.role}</dd>
           </dl>
         </Panel>

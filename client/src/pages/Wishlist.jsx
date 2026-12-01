@@ -7,6 +7,7 @@ import { usePageTitle } from '../hooks/useCategories';
 import Breadcrumbs from '../components/layout/Breadcrumbs';
 import ProductCard from '../components/product/ProductCard';
 import { EmptyState } from '../components/ui';
+import { t } from '../i18n';
 
 const Wishlist = () => {
   usePageTitle('Wishlist');
@@ -18,24 +19,24 @@ const Wishlist = () => {
     <div className="container page">
       <Breadcrumbs items={[{ label: 'Wishlist' }]} />
       <header className="page-hero" style={{ paddingBottom: 'var(--space-6)' }}>
-        <h1>Your wishlist</h1>
+        <h1>{t("Your wishlist")}</h1>
         {!isAuthenticated && items.length > 0 && (
           <p>
             <Link to="/login" className="link">
-              Sign in
+              {t("Sign in")}
             </Link>{' '}
-            to keep your saved items on every device.
+            {t("to keep your saved items on every device.")}
           </p>
         )}
       </header>
       {items.length === 0 ? (
         <EmptyState
           icon={Heart}
-          title="Nothing saved yet"
+          title={t("Nothing saved yet")}
           message="Tap the heart on any product to save it for later."
           action={
             <Link to="/shop" className="btn btn-primary">
-              Browse gifts
+              {t("Browse gifts")}
             </Link>
           }
         />

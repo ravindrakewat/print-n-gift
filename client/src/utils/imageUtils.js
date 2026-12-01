@@ -9,6 +9,23 @@ export const getProductImage = (product) => {
   return product.thumbnail || product.images?.[0]?.url || product.image || PLACEHOLDER_IMAGE;
 };
 
+/** Built-in photos for the standard categories, used until the admin uploads a category image. */
+const CATEGORY_IMAGES = {
+  'custom-mugs': '/images/categories/custom-mugs.jpg',
+  'photo-frames': '/images/categories/photo-frames.jpg',
+  'printed-t-shirts': '/images/categories/printed-t-shirts.jpg',
+  'cushions-home': '/images/categories/cushions-home.jpg',
+  'personalised-gifts': '/images/categories/personalised-gifts.jpg',
+  'corporate-gifts': '/images/categories/corporate-gifts.jpg',
+  'laser-cut-engraved': '/images/categories/laser-cut-engraved.jpg',
+  'name-plate': '/images/categories/name-plate.jpg',
+  'hoarding-signage': '/images/hoarding/hero.jpg',
+};
+
+/** Image for a category tile: the admin's upload, a built-in photo, or a gift photo. */
+export const categoryImage = (category) =>
+  category?.image || CATEGORY_IMAGES[category?.slug] || '/images/categories/personalised-gifts.jpg';
+
 /** All gallery images for a product: thumbnail first, then gallery, without duplicates. */
 export const getProductGallery = (product) => {
   if (!product) return [PLACEHOLDER_IMAGE];

@@ -7,6 +7,7 @@ import AuthLayout from '../components/account/AuthLayout';
 import PasswordInput from '../components/account/PasswordInput';
 import { Field } from '../components/ui';
 import { errorMessage } from '../utils/format';
+import { t } from '../i18n';
 
 const Login = () => {
   usePageTitle('Sign in');
@@ -49,13 +50,13 @@ const Login = () => {
 
   return (
     <AuthLayout
-      title="Welcome back"
+      title={t("Welcome back")}
       subtitle="Sign in to track orders, save favourites and check out faster."
       footer={
         <p>
-          New to Print-N-Gift?{' '}
+          {t('New to Print-N-Gift?')}{' '}
           <Link to="/register" state={location.state} className="link">
-            Create an account
+            {t("Create an account")}
           </Link>
         </p>
       }
@@ -67,16 +68,16 @@ const Login = () => {
         </p>
       )}
       <form onSubmit={submit} noValidate className="stack" style={{ '--stack': 'var(--space-4)' }}>
-        <Field label="Email" error={errors.email}>
+        <Field label={t("Email")} error={errors.email}>
           <input className="input" type="email" autoComplete="email" inputMode="email" value={form.email} onChange={set('email')} autoFocus />
         </Field>
         <div className="field">
           <div className="row-between">
             <label className="field-label" htmlFor="login-password">
-              Password
+              {t("Password")}
             </label>
             <Link to="/forgot-password" className="link text-sm">
-              Forgot password?
+              {t("Forgot password?")}
             </Link>
           </div>
           <PasswordInput

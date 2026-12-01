@@ -4,6 +4,7 @@ import adminService from '../../services/adminService';
 import { PageHeader, DataTable, useToast } from '../../components/admin/AdminUI';
 import { ConfirmDialog, Field, Modal } from '../../components/ui';
 import { errorMessage, formatDate, formatINR } from '../../utils/format';
+import { t } from '../../i18n';
 
 const toDateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
 
@@ -49,38 +50,38 @@ const CouponForm = ({ initial, onSubmit, onCancel }) => {
   return (
     <form onSubmit={submit} className="stack" noValidate>
       <div className="form-grid">
-        <Field label="Code" required hint="Letters, numbers, - and _">
-          <input className="input" value={f.code} onChange={(e) => setF((p) => ({ ...p, code: e.target.value.toUpperCase() }))} placeholder="e.g. BIRTHDAY10" autoFocus />
+        <Field label={t("Code")} required hint={t("Letters, numbers, - and _")}>
+          <input className="input" value={f.code} onChange={(e) => setF((p) => ({ ...p, code: e.target.value.toUpperCase() }))} placeholder={t("e.g. BIRTHDAY10")} autoFocus />
         </Field>
-        <Field label="Type">
+        <Field label={t("Type")}>
           <select className="select" value={f.discountType} onChange={set('discountType')}>
-            <option value="percentage">Percentage off</option>
-            <option value="fixed">Fixed amount off (₹)</option>
+            <option value="percentage">{t("Percentage off")}</option>
+            <option value="fixed">{t("Fixed amount off (₹)")}</option>
           </select>
         </Field>
         <Field label={pct ? 'Discount (%)' : 'Discount (₹)'} required>
           <input className="input" type="number" min="1" max={pct ? 100 : undefined} value={f.discountAmount} onChange={set('discountAmount')} />
         </Field>
         {pct && (
-          <Field label="Maximum discount (₹)" hint="Leave empty for no cap">
+          <Field label={t("Maximum discount (₹)")} hint={t("Leave empty for no cap")}>
             <input className="input" type="number" min="0" value={f.maxDiscountAmount} onChange={set('maxDiscountAmount')} />
           </Field>
         )}
-        <Field label="Minimum order (₹)" hint="Leave empty for none">
+        <Field label={t("Minimum order (₹)")} hint={t("Leave empty for none")}>
           <input className="input" type="number" min="0" value={f.minPurchaseAmount} onChange={set('minPurchaseAmount')} />
         </Field>
-        <Field label="Expires on" required>
+        <Field label={t("Expires on")} required>
           <input className="input" type="date" value={f.expiryDate} onChange={set('expiryDate')} />
         </Field>
-        <Field label="Total uses allowed" hint="0 = unlimited">
+        <Field label={t("Total uses allowed")} hint={t("0 = unlimited")}>
           <input className="input" type="number" min="0" step="1" value={f.usageLimit} onChange={set('usageLimit')} />
         </Field>
-        <Field label="Uses per customer" hint="Empty or 0 = unlimited">
+        <Field label={t("Uses per customer")} hint={t("Empty or 0 = unlimited")}>
           <input className="input" type="number" min="0" step="1" value={f.userUsageLimit} onChange={set('userUsageLimit')} />
         </Field>
       </div>
       <label className="switch">
-        <input type="checkbox" role="switch" checked={f.isActive} onChange={set('isActive')} /> Active
+        <input type="checkbox" role="switch" checked={f.isActive} onChange={set('isActive')} /> {t("Active")}
       </label>
       {error && (
         <p className="alert alert-danger" role="alert">
@@ -89,7 +90,7 @@ const CouponForm = ({ initial, onSubmit, onCancel }) => {
       )}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {busy && <span className="spinner" aria-hidden="true" />} Save coupon
@@ -157,11 +158,11 @@ const AdminCoupons = () => {
   return (
     <>
       <PageHeader
-        title="Coupons"
-        description="Discount codes customers can use at checkout."
+        title={t("Coupons")}
+        description={t("Discount codes customers can use at checkout.")}
         actions={
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing('new')}>
-            <Plus size={16} /> New coupon
+            <Plus size={16} /> {t("New coupon")}
           </button>
         }
       />
@@ -198,7 +199,7 @@ const AdminCoupons = () => {
             header: 'Status',
             render: (c) => {
               const [label, tone] = couponState(c);
-              return <span className={`badge ${tone}`}>{label}</span>;
+              return <span className={`badge ${tone}`}>{t(label)}</span>;
             },
           },
           {

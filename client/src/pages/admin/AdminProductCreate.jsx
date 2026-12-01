@@ -4,12 +4,13 @@ import { productService } from '../../services/productService';
 import { PageHeader } from '../../components/admin/AdminUI';
 import ProductForm from '../../components/admin/ProductForm';
 import { errorMessage } from '../../utils/format';
+import { t } from '../../i18n';
 
 const AdminProductCreate = () => {
   const navigate = useNavigate();
   return (
     <>
-      <PageHeader back={{ to: '/admin/products', label: 'Products' }} title="Add product" />
+      <PageHeader back={{ to: '/admin/products', label: 'Products' }} title={t("Add product")} />
       <ProductForm
         submitLabel="Create product"
         onCancel={() => navigate('/admin/products')}

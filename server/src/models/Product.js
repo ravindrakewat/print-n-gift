@@ -25,6 +25,8 @@ const productSchema = new mongoose.Schema(
     // Pricing & Tax Classification
     mrp: { type: Number, required: [true, 'MRP is required'], min: 0 },
     sellingPrice: { type: Number, required: [true, 'Selling price is required'], min: 0 },
+    // PIECE: price per item. SQFT: price per square foot (hoardings, flex, boards).
+    priceUnit: { type: String, enum: ['PIECE', 'SQFT'], default: 'PIECE' },
     costPrice: { type: Number, default: 0, min: 0, select: false }, // Internal cost price (Admin only)
     hsnCode: { type: String, trim: true, default: '' },
     gstRate: { type: Number, default: 0, min: 0, max: 28 },

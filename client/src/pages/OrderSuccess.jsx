@@ -41,7 +41,7 @@ const OrderSuccess = () => {
         </div>
         <h1 className="h1">Thank you! Your order is placed</h1>
         <p className="muted">
-          We’ll start baking right away. You’ll find updates under <Link to="/orders" className="link">My orders</Link>.
+          We’ll start printing your order right away. You’ll find updates under <Link to="/orders" className="link">My orders</Link>.
         </p>
         <p className="order-ref">
           Order number <strong>{orderNumber}</strong>

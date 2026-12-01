@@ -4,6 +4,7 @@ import adminService from '../../services/adminService';
 import { PageHeader, Toolbar, SearchBox, FilterSelect, DataTable, useAdminList } from '../../components/admin/AdminUI';
 import { StatusBadge } from '../../components/ui';
 import { formatDateTime, formatINR } from '../../utils/format';
+import { t } from '../../i18n';
 
 const ORDER_STATUS = [
   ['', 'All statuses'],
@@ -32,13 +33,13 @@ const AdminOrders = () => {
 
   return (
     <>
-      <PageHeader title="Orders" description="Search, filter and manage every order." />
+      <PageHeader title={t("Orders")} description={t("Search, filter and manage every order.")} />
       <Toolbar>
-        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder="Order number, name or phone" label="Search orders" />
-        <FilterSelect label="Order status" value={query.orderStatus} onChange={(v) => set({ orderStatus: v })} options={ORDER_STATUS} />
-        <FilterSelect label="Payment status" value={query.paymentStatus} onChange={(v) => set({ paymentStatus: v })} options={PAYMENT_STATUS} />
-        <FilterSelect label="Payment method" value={query.paymentMethod} onChange={(v) => set({ paymentMethod: v })} options={[['', 'All methods'], ['ONLINE', 'Online'], ['COD', 'Cash on delivery']]} />
-        <FilterSelect label="Sort" value={query.sort} onChange={(v) => set({ sort: v })} options={[['', 'Newest first'], ['oldest', 'Oldest first'], ['totalHigh', 'Highest total'], ['totalLow', 'Lowest total']]} />
+        <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder={t("Order number, name or phone")} label={t("Search orders")} />
+        <FilterSelect label={t("Order status")} value={query.orderStatus} onChange={(v) => set({ orderStatus: v })} options={ORDER_STATUS} />
+        <FilterSelect label={t("Payment status")} value={query.paymentStatus} onChange={(v) => set({ paymentStatus: v })} options={PAYMENT_STATUS} />
+        <FilterSelect label={t("Payment method")} value={query.paymentMethod} onChange={(v) => set({ paymentMethod: v })} options={[['', 'All methods'], ['ONLINE', 'Online'], ['COD', 'Cash on delivery']]} />
+        <FilterSelect label={t("Sort")} value={query.sort} onChange={(v) => set({ sort: v })} options={[['', 'Newest first'], ['oldest', 'Oldest first'], ['totalHigh', 'Highest total'], ['totalLow', 'Lowest total']]} />
       </Toolbar>
       <DataTable
         caption="Orders"

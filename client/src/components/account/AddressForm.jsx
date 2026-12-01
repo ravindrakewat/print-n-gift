@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Field } from '../ui';
+import { t } from '../../i18n';
 
 export const INDIAN_STATES = [
   'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
@@ -62,33 +63,33 @@ const AddressForm = ({ initial, onSubmit, onCancel, submitLabel = 'Save address'
   return (
     <form onSubmit={submit} noValidate className="stack" style={{ '--stack': 'var(--space-4)' }}>
       <div className="form-grid">
-        <Field label="Full name" required error={errors.fullName}>
+        <Field label={t("Full name")} required error={errors.fullName}>
           <input className="input" autoComplete="name" value={values.fullName} onChange={set('fullName')} />
         </Field>
-        <Field label="Mobile number" required error={errors.phone}>
+        <Field label={t("Mobile number")} required error={errors.phone}>
           <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={values.phone} onChange={set('phone')} />
         </Field>
-        <Field label="House / flat, street" required error={errors.addressLine1} className="span-2">
+        <Field label={t("House / flat, street")} required error={errors.addressLine1} className="span-2">
           <input className="input" autoComplete="address-line1" value={values.addressLine1} onChange={set('addressLine1')} />
         </Field>
-        <Field label="Apartment, building (optional)" className="span-2">
+        <Field label={t("Apartment, building (optional)")} className="span-2">
           <input className="input" autoComplete="address-line2" value={values.addressLine2} onChange={set('addressLine2')} />
         </Field>
-        <Field label="Area / locality">
+        <Field label={t("Area / locality")}>
           <input className="input" value={values.area} onChange={set('area')} />
         </Field>
-        <Field label="Landmark">
+        <Field label={t("Landmark")}>
           <input className="input" value={values.landmark} onChange={set('landmark')} />
         </Field>
-        <Field label="City" required error={errors.city}>
+        <Field label={t("City")} required error={errors.city}>
           <input className="input" autoComplete="address-level2" value={values.city} onChange={set('city')} />
         </Field>
-        <Field label="Pincode" required error={errors.pincode}>
+        <Field label={t("Pincode")} required error={errors.pincode}>
           <input className="input" inputMode="numeric" maxLength={6} autoComplete="postal-code" value={values.pincode} onChange={set('pincode')} />
         </Field>
-        <Field label="State" required error={errors.state} className="span-2">
+        <Field label={t("State")} required error={errors.state} className="span-2">
           <select className="select" autoComplete="address-level1" value={values.state} onChange={set('state')}>
-            <option value="">Choose a state</option>
+            <option value="">{t("Choose a state")}</option>
             {stateOptions.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -98,7 +99,7 @@ const AddressForm = ({ initial, onSubmit, onCancel, submitLabel = 'Save address'
         </Field>
       </div>
       <label className="check">
-        <input type="checkbox" checked={values.isDefault} onChange={set('isDefault')} /> Make this my default address
+        <input type="checkbox" checked={values.isDefault} onChange={set('isDefault')} /> {t("Make this my default address")}
       </label>
       {serverError && (
         <p className="alert alert-danger" role="alert">
@@ -108,7 +109,7 @@ const AddressForm = ({ initial, onSubmit, onCancel, submitLabel = 'Save address'
       <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-            Cancel
+            {t("Cancel")}
           </button>
         )}
         <button type="submit" className="btn btn-primary" disabled={busy}>

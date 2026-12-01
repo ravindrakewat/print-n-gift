@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { Review, Order, Product, User } = require('../models');
+const { Review, Order, Product, Enquiry } = require('../models');
 const ApiError = require('../utils/ApiError');
 
 const recalculateProductRating = async (productId) => {
@@ -16,42 +16,35 @@ const recalculateProductRating = async (productId) => {
   return { averageRating, reviewCount };
 };
 
+/**
+ * Who may review: any signed-in customer, once per product. Every review is moderated before it
+ * is shown. Print-N-Gift works through enquiries rather than online orders, so the "Verified
+ * purchase" badge is given when the customer has a delivered order OR a dispatched/completed
+ * enquiry for the product.
+ */
 const checkReviewEligibility = async (userId, productId) => {
-  const existingReview = await Review.findOne({ user: userId, product: productId }).lean();
+  const existingReview = await Review.findOne({ user: userId, product: productId }).select('_id').lean();
   if (existingReview) {
     return {
       canReview: false,
       eligible: false,
       hasReviewed: true,
-      message: 'You have already reviewed this product.',
+      message: 'You have already reviewed this product. Thank you!',
     };
   }
 
-  const deliveredOrder = await Order.findOne({
-    user: userId,
-    orderStatus: { $in: ['DELIVERED', 'COMPLETED'] },
-    'items.product': productId,
-  }).lean();
-
-  const user = await User.findById(userId).select('role').lean();
-  const isAdmin = Boolean(user && user.role === 'admin');
-
-  if (!deliveredOrder && !isAdmin) {
-    return {
-      canReview: false,
-      eligible: false,
-      hasReviewed: false,
-      message: 'Only verified buyers with a delivered order can review this product.',
-    };
-  }
+  const [deliveredOrder, doneEnquiry] = await Promise.all([
+    Order.findOne({ user: userId, orderStatus: { $in: ['DELIVERED', 'COMPLETED'] }, 'items.product': productId }).select('orderNumber').lean(),
+    Enquiry.findOne({ user: userId, status: { $in: ['DISPATCHED', 'COMPLETED'] }, 'items.product': productId }).select('enquiryNumber').lean(),
+  ]);
 
   return {
     canReview: true,
     eligible: true,
     hasReviewed: false,
-    message: 'You are eligible to review this product.',
-    orderNumber: deliveredOrder ? deliveredOrder.orderNumber : null,
-    isVerifiedPurchase: Boolean(deliveredOrder),
+    message: 'You can review this product.',
+    orderNumber: deliveredOrder ? deliveredOrder.orderNumber : doneEnquiry ? doneEnquiry.enquiryNumber : null,
+    isVerifiedPurchase: Boolean(deliveredOrder || doneEnquiry),
   };
 };
 
@@ -67,6 +60,7 @@ const getProductReviews = async (productId, queryParams = {}) => {
 
   const [reviews, total] = await Promise.all([
     Review.find(filter)
+      .select('-images.data')
       .populate('user', 'firstName lastName')
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -104,10 +98,36 @@ const parseText = (value, field, max, { required = false } = {}) => {
   return trimmed;
 };
 
-const createReview = async (userId, userName, productId, { rating, comment, title = '' } = {}) => {
+const MAX_REVIEW_IMAGES = 4;
+const MAX_REVIEW_IMAGE_BYTES = 2 * 1024 * 1024;
+
+/** Validate review photos: data URIs of JPG/PNG/WebP, at most 4, each at most 2 MB. */
+const parseImages = (images) => {
+  if (images === undefined || images === null) return undefined;
+  if (!Array.isArray(images)) throw new ApiError(400, 'Photos must be a list.');
+  if (images.length > MAX_REVIEW_IMAGES) throw new ApiError(400, `You can add up to ${MAX_REVIEW_IMAGES} photos.`);
+  return images.map((img, i) => {
+    const raw = typeof img === 'string' ? img : img && img.data;
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(typeof raw === 'string' ? raw : '');
+    if (!m) throw new ApiError(400, `Photo ${i + 1} must be a JPG, PNG or WebP image.`);
+    const size = Math.floor((m[2].length * 3) / 4);
+    if (size > MAX_REVIEW_IMAGE_BYTES) throw new ApiError(400, `Photo ${i + 1} is larger than 2 MB.`);
+    return { mime: m[1], size, data: raw };
+  });
+};
+
+/** Strip photo data from a review before sending it back (photos are served as files). */
+const withoutImageData = (review) => {
+  const obj = typeof review.toObject === 'function' ? review.toObject() : { ...review };
+  obj.images = (obj.images || []).map(({ _id, mime, size }) => ({ _id, mime, size }));
+  return obj;
+};
+
+const createReview = async (userId, userName, productId, { rating, comment, title = '', images } = {}) => {
   const parsedRating = parseRating(rating);
   const parsedComment = parseText(comment, 'Review text', 2000, { required: true });
   const parsedTitle = parseText(title, 'Title', 150) || '';
+  const parsedImages = parseImages(images) || [];
 
   const product = await Product.findById(productId);
   if (!product) {
@@ -126,15 +146,15 @@ const createReview = async (userId, userName, productId, { rating, comment, titl
     title: parsedTitle,
     rating: parsedRating,
     comment: parsedComment,
-    isVerifiedPurchase: eligibility.isVerifiedPurchase !== false,
+    images: parsedImages,
+    isVerifiedPurchase: Boolean(eligibility.isVerifiedPurchase),
     status: 'Pending',
   });
 
-  await recalculateProductRating(productId);
-  return review;
+  return withoutImageData(review);
 };
 
-const updateReview = async (userId, reviewId, { rating, comment, title } = {}) => {
+const updateReview = async (userId, reviewId, { rating, comment, title, images } = {}) => {
   const review = await Review.findOne({ _id: reviewId, user: userId });
   if (!review) {
     throw new ApiError(404, 'Review not found or unauthorized.');
@@ -157,12 +177,18 @@ const updateReview = async (userId, reviewId, { rating, comment, title } = {}) =
     review.title = t;
   }
 
+  const parsedImages = parseImages(images);
+  if (parsedImages !== undefined) {
+    review.images = parsedImages;
+    changed = true;
+  }
+
   // Any edit must be moderated again before it is shown publicly.
   if (changed) review.status = 'Pending';
 
   await review.save();
   await recalculateProductRating(review.product);
-  return review;
+  return withoutImageData(review);
 };
 
 const deleteReview = async (userId, reviewId) => {
@@ -181,4 +207,5 @@ module.exports = {
   updateReview,
   deleteReview,
   recalculateProductRating,
+  withoutImageData,
 };

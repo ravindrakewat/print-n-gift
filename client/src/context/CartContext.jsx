@@ -3,6 +3,8 @@ import React, { createContext, useState, useEffect, useContext, useCallback, use
 const MAX_QTY = 99;
 import { cartService } from '../services/cartService';
 import { useAuth } from './AuthContext';
+import { track } from '../utils/tracking';
+import { t } from '../i18n';
 
 const CartContext = createContext();
 
@@ -76,7 +78,7 @@ export const CartProvider = ({ children }) => {
         setServerCart(res.data);
         localStorage.removeItem('printngift_guest_cart');
         setGuestCart([]);
-        showToast('Guest cart merged with your account!');
+        showToast('Your quote list has been saved to your account');
       } else {
         await fetchServerCart();
       }
@@ -98,15 +100,16 @@ export const CartProvider = ({ children }) => {
   // Add to Cart
   const addToCart = async (product, quantity = 1) => {
     const productId = product._id || product.id;
+    track('AddToCart', { content_ids: [productId], content_name: product.name, content_type: 'product', value: (product.sellingPrice || 0) * quantity, currency: 'INR' });
 
     if (isAuthenticated) {
       try {
         setLoading(true);
         const res = await cartService.addToCart(productId, quantity);
         setServerCart(res.data);
-        showToast(`Added "${product.name}" to your cart`);
+        showToast(t('Added “{name}” to your quote list', { name: product.name }));
       } catch (err) {
-        showToast(err.response?.data?.message || 'Failed to add item to cart');
+        showToast(err.response?.data?.message || 'Could not add this to your quote list');
       } finally {
         setLoading(false);
       }
@@ -133,7 +136,7 @@ export const CartProvider = ({ children }) => {
           },
         ];
       });
-      showToast(`Added "${product.name}" to your cart`);
+      showToast(t('Added “{name}” to your quote list', { name: product.name }));
     }
   };
 
@@ -168,7 +171,7 @@ export const CartProvider = ({ children }) => {
         setLoading(true);
         const res = await cartService.removeCartItem(productId);
         setServerCart(res.data);
-        showToast('Item removed from cart');
+        showToast('Removed from your quote list');
       } catch (err) {
         showToast('Failed to remove item');
       } finally {
@@ -177,7 +180,7 @@ export const CartProvider = ({ children }) => {
     } else {
       const itemToRemove = guestCart.find((i) => i.product === productId);
       setGuestCart((prev) => prev.filter((i) => i.product !== productId));
-      if (itemToRemove) showToast(`Removed "${itemToRemove.name}" from cart`);
+      if (itemToRemove) showToast(`Removed "${itemToRemove.name}" from your quote list`);
     }
   };
 
@@ -197,16 +200,16 @@ export const CartProvider = ({ children }) => {
         setLoading(true);
         const res = await cartService.clearCart();
         setServerCart(res.data);
-        showToast('Cart cleared');
+        showToast('Quote list cleared');
       } catch (err) {
-        showToast('Failed to clear cart');
+        showToast('Could not clear your quote list');
       } finally {
         setLoading(false);
       }
     } else {
       setGuestCart([]);
       localStorage.removeItem('printngift_guest_cart');
-      showToast('Cart cleared');
+      showToast('Quote list cleared');
     }
   };
 

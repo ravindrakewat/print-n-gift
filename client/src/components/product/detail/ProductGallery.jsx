@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Expand, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { handleImageError } from '../../../utils/imageUtils';
+import { t } from '../../../i18n';
 
 /**
  * Product gallery: main image with thumbnails (desktop), swipeable strip (mobile),
@@ -49,7 +50,7 @@ const ProductGallery = ({ product, images }) => {
   return (
     <div className="pdp-gallery">
       {count > 1 && (
-        <div className="pdp-thumbs" role="tablist" aria-label="Product images">
+        <div className="pdp-thumbs" role="tablist" aria-label={t("Product images")}>
           {images.map((src, i) => (
             <button
               key={src}
@@ -82,15 +83,15 @@ const ProductGallery = ({ product, images }) => {
             </div>
           ))}
         </div>
-        <button type="button" className="pdp-zoom" onClick={() => setViewerOpen(true)} aria-label="View full screen">
+        <button type="button" className="pdp-zoom" onClick={() => setViewerOpen(true)} aria-label={t("View full screen")}>
           <Expand size={18} />
         </button>
         {count > 1 && (
           <>
-            <button type="button" className="pdp-nav pdp-nav-prev desktop-only" onClick={() => selectThumb((index - 1 + count) % count)} aria-label="Previous image">
+            <button type="button" className="pdp-nav pdp-nav-prev desktop-only" onClick={() => selectThumb((index - 1 + count) % count)} aria-label={t("Previous image")}>
               <ChevronLeft size={20} />
             </button>
-            <button type="button" className="pdp-nav pdp-nav-next desktop-only" onClick={() => selectThumb((index + 1) % count)} aria-label="Next image">
+            <button type="button" className="pdp-nav pdp-nav-next desktop-only" onClick={() => selectThumb((index + 1) % count)} aria-label={t("Next image")}>
               <ChevronRight size={20} />
             </button>
             <div className="pdp-dots mobile-only" aria-hidden="true">
@@ -105,17 +106,17 @@ const ProductGallery = ({ product, images }) => {
       {viewerOpen &&
         createPortal(
           <div className="pdp-viewer" role="dialog" aria-modal="true" aria-label={`${product.name} images`} onClick={(e) => e.target === e.currentTarget && setViewerOpen(false)}>
-            <button type="button" className="pdp-viewer-close" onClick={() => setViewerOpen(false)} aria-label="Close" autoFocus>
+            <button type="button" className="pdp-viewer-close" onClick={() => setViewerOpen(false)} aria-label={t("Close")} autoFocus>
               <X size={22} />
             </button>
             {count > 1 && (
-              <button type="button" className="pdp-viewer-nav prev" onClick={() => go(index - 1)} aria-label="Previous image">
+              <button type="button" className="pdp-viewer-nav prev" onClick={() => go(index - 1)} aria-label={t("Previous image")}>
                 <ChevronLeft size={26} />
               </button>
             )}
             <img src={images[index]} alt={`${product.name}, image ${index + 1} of ${count}`} onError={handleImageError(product)} />
             {count > 1 && (
-              <button type="button" className="pdp-viewer-nav next" onClick={() => go(index + 1)} aria-label="Next image">
+              <button type="button" className="pdp-viewer-nav next" onClick={() => go(index + 1)} aria-label={t("Next image")}>
                 <ChevronRight size={26} />
               </button>
             )}
