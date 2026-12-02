@@ -25,7 +25,7 @@ const ICONS = {
 };
 
 /** Enquiry notifications carry the enquiry number in referenceId ("enquiry:ENQ-…:n"). */
-const enquiryNumberOf = (n) => (n.type === 'ENQUIRY_UPDATE' && /^enquiry:(ENQ-[w-]+):/.exec(n.referenceId || '')?.[1]) || '';
+const enquiryNumberOf = (n) => (n.type === 'ENQUIRY_UPDATE' && /^enquiry:(ENQ-[\w-]+):/.exec(n.referenceId || '')?.[1]) || '';
 
 const Notifications = () => {
   usePageTitle('Notifications');
@@ -38,8 +38,12 @@ const Notifications = () => {
     setError('');
     try {
       const res = await notificationService.getNotifications(page, 15, filter === 'UNREAD' ? 'false' : undefined);
-      const d = res.data || {};
-      setData({ items: d.notifications || [], unread: d.unreadCount || 0, pages: d.pagination?.pages || 1 });
+      // The API sends the list in `data`, with unreadCount and pagination beside it.
+      const d = res || {};
+      const items = Array.isArray(d.data) ? d.data : d.data?.notifications || [];
+      const unread = d.unreadCount ?? d.data?.unreadCount ?? 0;
+      const pages = (d.pagination || d.data?.pagination)?.pages || 1;
+      setData({ items, unread, pages });
     } catch (err) {
       setError(errorMessage(err, 'We could not load your notifications.'));
     }
