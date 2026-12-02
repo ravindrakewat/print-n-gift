@@ -280,6 +280,13 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent-600); box-shadow: var(--focus-ring); }
 .input[aria-invalid='true'], .select[aria-invalid='true'], .textarea[aria-invalid='true'] { border-color: var(--color-danger); }
 .input-sm { min-height: 38px; font-size: var(--text-sm); }
+/* iPhone Safari zooms the page when a field under 16px is focused. On phones and touch
+   screens every text field, select and search box is at least 16px. */
+@media (max-width: 768px), (pointer: coarse) {
+  .input, .select, .textarea, .input-sm,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select, textarea { font-size: max(16px, 1rem); }
+}
 .input-group { position: relative; }
 .input-group > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-400); pointer-events: none; }
 .input-group > .input { padding-left: 42px; }
