@@ -5,6 +5,10 @@
       "destination": "https://print-n-gift-api.onrender.com/api/media/:path*"
     },
     {
+      "source": "/api/:path*",
+      "destination": "https://print-n-gift-api.onrender.com/api/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
