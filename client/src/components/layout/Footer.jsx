@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, Phone, MessageCircle, Instagram, Facebook, Youtube, Linkedin, ArrowRight, Sparkles, Palette, BadgeIndianRupee, Users } from 'lucide-react';
+import { Mail, Phone, MessageCircle, Instagram, Facebook, Youtube, Linkedin, ArrowRight, Sparkles, Palette, BadgeIndianRupee, Users, ShieldCheck, Landmark } from 'lucide-react';
 import { useCategories } from '../../hooks/useCategories';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { whatsappLink } from '../../utils/enquiry';
@@ -153,6 +153,41 @@ const Footer = () => {
               )}
             </ul>
           </div>
+        </div>
+
+        <div className="footer-pay">
+          <p className="footer-pay-secure">
+            <ShieldCheck size={20} aria-hidden="true" />
+            <span>
+              <strong>{t('100% secure payments')}</strong>
+              <span>{t('Powered by Razorpay · pay only after you approve the design')}</span>
+            </span>
+          </p>
+          <ul className="footer-pay-list" aria-label={t('We accept')}>
+            <li className="pay-badge pay-upi" title="UPI">
+              <span>UPI</span>
+            </li>
+            <li className="pay-badge pay-visa" title="Visa">
+              <span>VISA</span>
+            </li>
+            <li className="pay-badge pay-mc" title="Mastercard">
+              <svg viewBox="0 0 38 24" width="34" height="22" aria-hidden="true">
+                <circle cx="14" cy="12" r="9" fill="#EB001B" />
+                <circle cx="24" cy="12" r="9" fill="#F79E1B" />
+                <path d="M19 4.6a9 9 0 0 1 0 14.8a9 9 0 0 1 0-14.8z" fill="#FF5F00" />
+              </svg>
+              <span className="sr-only">Mastercard</span>
+            </li>
+            <li className="pay-badge pay-rupay" title="RuPay">
+              <span>
+                Ru<b>Pay</b>
+              </span>
+            </li>
+            <li className="pay-badge pay-text" title={t('Net banking')}>
+              <Landmark size={15} aria-hidden="true" />
+              <span>{t('Net banking')}</span>
+            </li>
+          </ul>
         </div>
 
         <div className="footer-legal">

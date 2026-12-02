@@ -619,6 +619,19 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .footer-brand .brand-name { color: var(--accent-400); }
 .footer-brand p { max-width: 40ch; font-size: var(--text-sm); }
 .footer-contact li { display: flex; gap: var(--space-2); align-items: center; }
+.footer-pay { border-top: 1px solid rgba(255, 255, 255, 0.1); padding-block: var(--space-6); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-6); flex-wrap: wrap; }
+.footer-pay-secure { margin: 0; display: flex; gap: var(--space-3); align-items: center; }
+.footer-pay-secure > svg { color: #4ade80; flex: none; }
+.footer-pay-secure strong { display: block; color: #fff; font-size: var(--text-sm); }
+.footer-pay-secure span span { display: block; font-size: var(--text-xs); color: rgba(255, 255, 255, 0.65); }
+.footer-pay-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pay-badge { height: 34px; min-width: 58px; padding: 0 10px; border-radius: 6px; background: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-weight: 800; font-size: 14px; line-height: 1; color: #1f2937; }
+.pay-upi span { font-style: italic; letter-spacing: 0.02em; background: linear-gradient(90deg, #097939 0 50%, #ed752e 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pay-visa span { color: #1a1f71; font-style: italic; font-size: 16px; letter-spacing: 0.04em; }
+.pay-rupay span { color: #1b3b7a; font-style: italic; }
+.pay-rupay b { color: #f37021; }
+.pay-text { font-weight: 600; font-size: 13px; color: #374151; }
+@media (max-width: 520px) { .footer-pay { justify-content: center; text-align: left; } .footer-pay-list { justify-content: center; } }
 .footer-legal { border-top: 1px solid rgba(255, 255, 255, 0.1); padding-block: var(--space-6); font-size: var(--text-xs); text-align: center; color: rgba(255, 255, 255, 0.55); }
 @media (max-width: 900px) {
   .footer-promises { grid-template-columns: repeat(2, minmax(0, 1fr)); }

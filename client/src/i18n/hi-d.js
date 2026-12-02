@@ -136,4 +136,8 @@ export default {
   'This link is already used by another product': 'यह लिंक किसी और प्रोडक्ट में इस्तेमाल हो चुका है',
   'MRP cannot be negative': 'MRP माइनस में नहीं हो सकता',
   'Save changes': 'बदलाव सेव करें',
+  '100% secure payments': '100% सुरक्षित भुगतान',
+  'Powered by Razorpay · pay only after you approve the design': 'Razorpay द्वारा सुरक्षित · डिज़ाइन पसंद आने के बाद ही भुगतान',
+  'We accept': 'हम स्वीकार करते हैं',
+  'Net banking': 'नेट बैंकिंग',
 };
