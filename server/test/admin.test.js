@@ -227,6 +227,33 @@ describe('Product management', () => {
     assert.equal(bad.status, 400);
   });
 
+  test('admin product list sends photo URLs, not duplicate inline image data', async () => {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const active = await h.createProduct({ name: 'Inline Active', thumbnail: png, images: [{ url: png }, { url: png }] });
+    const hidden = await h.createProduct({ name: 'Inline Hidden', isActive: false, thumbnail: '', images: [{ url: png }] });
+    const linked = await h.createProduct({ name: 'Linked Photo', thumbnail: 'https://example.com/a.jpg', images: [{ url: 'https://example.com/a.jpg' }] });
+
+    const res = await h.api('GET', '/api/admin/products?limit=100&sort=newest', { token: admin.token });
+    assert.equal(res.status, 200, JSON.stringify(res.body).slice(0, 300));
+    const row = (id) => res.body.data.find((p) => String(p._id) === String(id));
+
+    const a = row(active._id);
+    assert.match(a.thumbnail, /\/api\/media\/products\/[0-9a-f]{24}\/img-0\?v=/);
+    assert.equal(a.images.length, 1);
+    assert.equal(a.images[0].url, a.thumbnail);
+    assert.ok(a.category && a.category.name, 'category is populated');
+    assert.ok(a.stockStatus);
+    const img = await h.api('GET', new URL(a.thumbnail).pathname + new URL(a.thumbnail).search);
+    assert.equal(img.status, 200);
+
+    const hRow = row(hidden._id);
+    assert.equal(hRow.thumbnail, png, 'hidden products keep one inline photo (media route is public-only)');
+    assert.equal(hRow.images.length, 0);
+
+    assert.equal(row(linked._id).thumbnail, 'https://example.com/a.jpg');
+    assert.ok(!JSON.stringify(res.body).includes('data:image/~'), 'no internal stubs leak');
+  });
+
   test('admin can create and edit a per-sq-ft product (priceUnit)', async () => {
     const { Category } = require('../src/models');
     const cat = (await Category.findOne()) || (await Category.create({ name: 'Boards X', slug: 'boards-x' }));

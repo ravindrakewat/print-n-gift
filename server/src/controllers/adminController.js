@@ -18,6 +18,8 @@ const {
 } = require('../models');
 const ApiError = require('../utils/ApiError');
 const { sendSuccess } = require('../utils/apiResponse');
+const { rewriteProductMedia } = require('../utils/media');
+const { stub, stubImages } = require('../utils/mediaQuery');
 const {
   searchTerm,
   oneOf,
@@ -182,20 +184,39 @@ const getAdminProducts = async (req, res, next) => {
     };
     const sort = sortMap[req.query.sort] || sortMap.newest;
 
+    // The table shows one small photo per product. Inline (base64) photos stay in the database:
+    // active products get a cached /api/media URL (as on the storefront). The media route only
+    // serves active products, so hidden products send their single main photo inline instead
+    // (previously every row sent its first photo twice: thumbnail + images[0]).
+    const realThumb = {
+      $cond: [
+        { $gt: [{ $strLenCP: { $ifNull: ['$thumbnail', ''] } }, 0] },
+        '$thumbnail',
+        { $ifNull: [{ $arrayElemAt: ['$images.url', 0] }, ''] },
+      ],
+    };
     const [products, total] = await Promise.all([
-      Product.find(filter)
-        // Large media fields (gallery, promo images, descriptions) are not needed in the table.
-        .select('name slug sku thumbnail images category mrp sellingPrice stockQuantity lowStockThreshold trackInventory isActive isFeatured averageRating reviewCount createdAt')
-        .slice('images', 1)
-        .populate('category', 'name slug')
-        .sort(sort)
-        .skip(skip)
-        .limit(limit)
-        .lean(),
+      Product.aggregate([
+        { $match: filter },
+        { $sort: { ...sort, _id: 1 } },
+        { $skip: skip },
+        { $limit: limit },
+        {
+          $project: {
+            name: 1, slug: 1, sku: 1, category: 1, mrp: 1, sellingPrice: 1, priceUnit: 1, stockQuantity: 1, lowStockThreshold: 1,
+            trackInventory: 1, isActive: 1, isFeatured: 1, averageRating: 1, reviewCount: 1, createdAt: 1, updatedAt: 1,
+            thumbnail: { $cond: [{ $eq: ['$isActive', true] }, stub('$thumbnail'), realThumb] },
+            images: { $cond: [{ $eq: ['$isActive', true] }, stubImages(1), []] },
+          },
+        },
+        { $lookup: { from: 'categories', localField: 'category', foreignField: '_id', as: 'category', pipeline: [{ $project: { name: 1, slug: 1 } }] } },
+        { $set: { category: { $ifNull: [{ $first: '$category' }, null] } } },
+      ]),
       Product.countDocuments(filter),
     ]);
 
-    return sendSuccess(res, 200, 'Admin products fetched successfully', products.map(withStockStatus), paginationMeta(total, page, limit));
+    const rows = products.map((p) => withStockStatus(p.isActive === true ? rewriteProductMedia(p, req) : p));
+    return sendSuccess(res, 200, 'Admin products fetched successfully', rows, paginationMeta(total, page, limit));
   } catch (error) {
     next(error);
   }
