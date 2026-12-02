@@ -12,6 +12,7 @@ const ALLOWED_PRODUCT_FIELDS = [
   'sku',
   'mrp',
   'sellingPrice',
+  'priceUnit',
   'costPrice',
   'stockQuantity',
   'lowStockThreshold',
@@ -71,6 +72,10 @@ const validateProductCreate = (req, res, next) => {
     errors.push('Stock quantity cannot be a negative number');
   }
 
+  if (req.body.priceUnit !== undefined && !['PIECE', 'SQFT'].includes(req.body.priceUnit)) {
+    errors.push('Price unit must be PIECE or SQFT');
+  }
+
   // Mass assignment protection check
   const reqKeys = Object.keys(req.body);
   const invalidFields = reqKeys.filter((key) => !ALLOWED_PRODUCT_FIELDS.includes(key));
@@ -108,6 +113,10 @@ const validateProductUpdate = (req, res, next) => {
   }
   if (stockQuantity !== undefined && (typeof stockQuantity !== 'number' || stockQuantity < 0)) {
     errors.push('Stock quantity cannot be a negative number');
+  }
+
+  if (req.body.priceUnit !== undefined && !['PIECE', 'SQFT'].includes(req.body.priceUnit)) {
+    errors.push('Price unit must be PIECE or SQFT');
   }
 
   // Mass assignment protection check

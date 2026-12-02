@@ -226,4 +226,20 @@ describe('Product management', () => {
     const bad = await h.api('POST', '/api/products', { token: admin.token, body: { name: 'Bad', sku: 'BAD-1', category: String(cat._id), description: 'd', mrp: 5, sellingPrice: 4, gstRate: 40 } });
     assert.equal(bad.status, 400);
   });
+
+  test('admin can create and edit a per-sq-ft product (priceUnit)', async () => {
+    const { Category } = require('../src/models');
+    const cat = (await Category.findOne()) || (await Category.create({ name: 'Boards X', slug: 'boards-x' }));
+    const res = await h.api('POST', '/api/products', {
+      token: admin.token,
+      body: { name: 'Flex Test', sku: 'FLEX-T-1', category: String(cat._id), description: 'd', mrp: 20, sellingPrice: 15, priceUnit: 'SQFT' },
+    });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.data.priceUnit, 'SQFT');
+    const edit = await h.api('PATCH', `/api/products/${res.body.data._id}`, { token: admin.token, body: { priceUnit: 'PIECE' } });
+    assert.equal(edit.status, 200, JSON.stringify(edit.body));
+    assert.equal(edit.body.data.priceUnit, 'PIECE');
+    const bad = await h.api('PATCH', `/api/products/${res.body.data._id}`, { token: admin.token, body: { priceUnit: 'KG' } });
+    assert.equal(bad.status, 400);
+  });
 });
