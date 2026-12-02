@@ -47,6 +47,7 @@ const AdminProductEdit = () => {
         key={version}
         initial={product}
         submitLabel="Save changes"
+        draftKey={id}
         onCancel={() => navigate('/admin/products')}
         onSubmit={async (payload) => {
           try {

@@ -13,6 +13,7 @@ const AdminProductCreate = () => {
       <PageHeader back={{ to: '/admin/products', label: 'Products' }} title={t("Add product")} />
       <ProductForm
         submitLabel="Create product"
+        draftKey="new"
         onCancel={() => navigate('/admin/products')}
         onSubmit={async (payload) => {
           try {
