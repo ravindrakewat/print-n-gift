@@ -9,7 +9,11 @@
 
 const isDataUri = (value) => typeof value === 'string' && value.startsWith('data:image/');
 
-const publicBase = (req) => (process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+// Base for media URLs. PUBLIC_MEDIA_URL lets images be served through the storefront domain
+// (e.g. https://printandgift.vercel.app, whose vercel.json proxies /api/media/* to this API
+// and caches it on Vercel's CDN). Without it, URLs point at this API as before.
+const publicBase = (req) =>
+  (process.env.PUBLIC_MEDIA_URL || process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 
 const version = (doc) => (doc.updatedAt ? new Date(doc.updatedAt).getTime().toString(36) : '0');
 

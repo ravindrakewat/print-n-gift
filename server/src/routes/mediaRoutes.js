@@ -39,9 +39,12 @@ const cacheSet = (key, entry) => {
 const cacheKey = (req, kind) => (req.query.v ? `${kind}:${req.params.id}:${req.params.slot || ''}:${req.query.v}` : '');
 
 const writeImage = (req, res, { mime, buffer, etag }) => {
+  const cache = req.query.v ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
   res.set({
     'Content-Type': mime,
-    'Cache-Control': req.query.v ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+    'Cache-Control': cache,
+    // Same lifetime on a CDN in front of the API (Vercel proxies /api/media/* — see client/vercel.json).
+    'CDN-Cache-Control': cache,
     ETag: etag,
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",

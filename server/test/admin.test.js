@@ -245,6 +245,7 @@ describe('Product management', () => {
     assert.ok(a.stockStatus);
     const img = await h.api('GET', new URL(a.thumbnail).pathname + new URL(a.thumbnail).search);
     assert.equal(img.status, 200);
+    assert.match(img.headers.get('cdn-cache-control') || '', /max-age=31536000/, 'CDN may cache versioned photos');
 
     const hRow = row(hidden._id);
     assert.equal(hRow.thumbnail, png, 'hidden products keep one inline photo (media route is public-only)');

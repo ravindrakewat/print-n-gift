@@ -1,11 +1,19 @@
 {
   "rewrites": [
     {
+      "source": "/api/media/:path*",
+      "destination": "https://print-n-gift-api.onrender.com/api/media/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/api/media/(.*)",
+      "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "1" }]
+    },
     {
       "source": "/assets/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
