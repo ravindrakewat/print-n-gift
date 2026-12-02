@@ -8,6 +8,10 @@ import { discountPercent } from '../../utils/format';
 import { Price, Rating } from '../ui';
 import { t, useT } from '../../i18n';
 
+// The second photo only appears on mouse hover. Phones and tablets cannot hover, so the
+// image is not rendered there at all (an invisible <img> is still downloaded).
+const CAN_HOVER = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches);
+
 /**
  * Product tile used across listings. The whole card links to the product; the wishlist
  * and add-to-quote-list buttons sit above that link so they remain separately clickable.
@@ -27,7 +31,7 @@ const ProductCard = ({ product, priority = false }) => {
   const off = discountPercent(price, mrp);
   const liked = isInWishlist(id);
   const image = getProductImage(product);
-  const altImage = getProductAltImage(product);
+  const altImage = CAN_HOVER ? getProductAltImage(product) : null;
   const soldOut = product.stockStatus === 'OUT_OF_STOCK';
   const lowStock = product.stockStatus === 'LOW_STOCK';
   const href = `/product/${product.slug}`;
