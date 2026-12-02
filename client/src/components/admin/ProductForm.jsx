@@ -4,33 +4,18 @@ import { categoryService } from '../../services/categoryService';
 import { Field } from '../ui';
 import { Panel } from './AdminUI';
 import { discountPercent } from '../../utils/format';
+import { optimizeImage } from '../../utils/image';
 import { t } from '../../i18n';
 
 const slugify = (s) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 const lines = (arr) => (Array.isArray(arr) ? arr.join('\n') : '');
 const splitLines = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
 
-/** Resize an uploaded image in the browser so stored images stay small. */
-export const compressImage = (file, maxSize = 1400, quality = 0.85) =>
-  new Promise((resolve, reject) => {
-    if (!file.type.startsWith('image/')) return reject(new Error('Please choose an image file.'));
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read the file.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Could not read the image.'));
-      img.onload = () => {
-        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/webp', quality).startsWith('data:image/webp') ? canvas.toDataURL('image/webp', quality) : canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
+/**
+ * Resize an uploaded image in the browser so stored images stay small. Returns a data URL
+ * (WebP where supported). Used by the product, category and banner forms.
+ */
+export const compressImage = (file, maxSize = 1400, quality = 0.85) => optimizeImage(file, { maxSize, quality }).then((img) => img.data);
 
 const toForm = (p = {}) => ({
   name: p.name || '',

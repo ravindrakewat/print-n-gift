@@ -1,3 +1,4 @@
+import { optimizeImage } from './image';
 /**
  * Helpers for the enquiry (request-a-quote) flow: WhatsApp links, status labels and
  * client-side image compression for reference photos.
@@ -49,47 +50,12 @@ export const ENQUIRY_STATUS = {
 
 export const CONTACT_LABEL = { WHATSAPP: 'WhatsApp', CALL: 'Phone call', EMAIL: 'Email' };
 
-const MAX_DIMENSION = 1600;
-
-const readAsDataUrl = (file) =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-
-const loadImage = (src) =>
-  new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('This file could not be read as an image.'));
-    img.src = src;
-  });
-
 /**
- * Resize a photo to at most 1600px on its longest side and re-encode it as JPEG (PNG with
- * transparency stays PNG). Phone photos of 5–10 MB become a few hundred KB.
+ * Prepare a customer or team photo (enquiry, review, installation) for upload: at most 1600px
+ * on the longest side, JPEG (PNG when it has transparency), at most 2 MB. Shares the
+ * optimiser in utils/image.js with the admin forms. Returns { name, data, size }.
  */
 export const compressImage = async (file) => {
-  if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) {
-    throw new Error(`${file.name}: please choose a JPG, PNG or WebP image.`);
-  }
-  const original = await readAsDataUrl(file);
-  const img = await loadImage(original);
-  const scale = Math.min(1, MAX_DIMENSION / Math.max(img.width, img.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(img.width * scale));
-  canvas.height = Math.max(1, Math.round(img.height * scale));
-  const ctx = canvas.getContext('2d');
-  const keepPng = file.type === 'image/png' && file.size < 600 * 1024;
-  if (!keepPng) {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const data = canvas.toDataURL(keepPng ? 'image/png' : 'image/jpeg', 0.82);
-  const size = Math.floor(((data.length - data.indexOf(',') - 1) * 3) / 4);
-  if (size > 2 * 1024 * 1024) throw new Error(`${file.name} is too large even after compressing. Please choose a smaller image.`);
-  return { name: file.name.slice(0, 120), data, size };
+  const { name, data, size } = await optimizeImage(file, { maxSize: 1600, quality: 0.85, format: 'jpeg', maxBytes: 2 * 1024 * 1024 });
+  return { name, data, size };
 };
