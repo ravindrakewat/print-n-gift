@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Phone, Mail, Send, MapPin, Clock, ClipboardList } from 'lucide-react';
+import { Phone, Mail, Send, MapPin, Clock, ClipboardList, Navigation } from 'lucide-react';
 import Breadcrumbs from '../components/layout/Breadcrumbs';
 import { WhatsAppIcon } from '../components/common/WhatsAppButton';
 import { useQuickEnquiry } from '../components/enquiry/QuickEnquiry';
@@ -71,16 +71,53 @@ const Contact = () => {
         </Link>
       </div>
 
-      <ul className="contact-facts">
-        <li>
-          <Clock size={18} aria-hidden="true" /> {t('We reply within {hours} hours, Monday to Saturday.', { hours })}
-        </li>
-        {s.businessAddress && (
+      {s.businessAddress && (
+        <section className="contact-visit" aria-labelledby="visit-title">
+          <div className="contact-visit-info">
+            <span className="eyebrow">{t('Visit our store')}</span>
+            <h2 id="visit-title">{s.legalBusinessName || s.storeName}</h2>
+            <p className="contact-visit-address">
+              <MapPin size={20} aria-hidden="true" />
+              <span>{s.businessAddress}</span>
+            </p>
+            <p className="contact-visit-address">
+              <Clock size={20} aria-hidden="true" />
+              <span>{t('We reply within {hours} hours, Monday to Saturday.', { hours })}</span>
+            </p>
+            <div className="row" style={{ flexWrap: 'wrap' }}>
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.businessAddress)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary"
+                onClick={() => trackContact('directions')}
+              >
+                <Navigation size={18} /> {t('Get directions')}
+              </a>
+              {s.supportPhone && (
+                <a href={`tel:${s.supportPhone.replace(/\s/g, '')}`} className="btn btn-outline" onClick={() => trackContact('phone')}>
+                  <Phone size={18} /> {t('Call us')}
+                </a>
+              )}
+            </div>
+          </div>
+          <iframe
+            className="contact-map"
+            title={t('Map showing our store location')}
+            src={`https://www.google.com/maps?q=${encodeURIComponent(s.businessAddress)}&output=embed`}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        </section>
+      )}
+
+      {!s.businessAddress && (
+        <ul className="contact-facts">
           <li>
-            <MapPin size={18} aria-hidden="true" /> {s.legalBusinessName || s.storeName}, {s.businessAddress}
+            <Clock size={18} aria-hidden="true" /> {t('We reply within {hours} hours, Monday to Saturday.', { hours })}
           </li>
-        )}
-      </ul>
+        </ul>
+      )}
     </div>
   );
 };

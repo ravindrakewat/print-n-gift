@@ -385,3 +385,14 @@
   /* Visitors from ads: the form comes before the calculator on phones. */
   .hoarding-form { order: -1; }
 }
+
+/* Contact page: visit-the-store block with a map */
+.contact-visit { margin-top: var(--space-10); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: var(--space-6); align-items: stretch; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-6); }
+.contact-visit-info { display: grid; gap: var(--space-4); align-content: center; }
+.contact-visit-info h2 { margin: 0; font-size: var(--text-2xl); }
+.contact-visit-address { margin: 0; display: flex; gap: var(--space-3); align-items: flex-start; color: var(--ink-700); line-height: 1.5; }
+.contact-visit-address svg { color: var(--accent-600); flex: none; margin-top: 2px; }
+.contact-map { width: 100%; min-height: 320px; height: 100%; border: 0; border-radius: var(--radius-md); background: var(--ink-100, #eee); }
+@media (max-width: 768px) { .contact-visit { grid-template-columns: 1fr; padding: var(--space-4); } .contact-map { min-height: 260px; } }
+.footer-contact li.footer-address { align-items: flex-start; }
+.footer-contact li.footer-address svg { margin-top: 3px; flex: none; }

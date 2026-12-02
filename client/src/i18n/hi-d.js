@@ -140,4 +140,7 @@ export default {
   'Powered by Razorpay · pay only after you approve the design': 'Razorpay द्वारा सुरक्षित · डिज़ाइन पसंद आने के बाद ही भुगतान',
   'We accept': 'हम स्वीकार करते हैं',
   'Net banking': 'नेट बैंकिंग',
+  'Visit our store': 'हमारी दुकान पर आएँ',
+  'Get directions': 'रास्ता देखें',
+  'Map showing our store location': 'हमारी दुकान की लोकेशन का नक्शा',
 };

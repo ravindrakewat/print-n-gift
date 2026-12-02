@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, Phone, MessageCircle, Instagram, Facebook, Youtube, Linkedin, ArrowRight, Sparkles, Palette, BadgeIndianRupee, Users, ShieldCheck, Landmark } from 'lucide-react';
+import { Mail, Phone, MessageCircle, Instagram, Facebook, Youtube, Linkedin, ArrowRight, Sparkles, Palette, BadgeIndianRupee, Users, ShieldCheck, Landmark, MapPin } from 'lucide-react';
 import { useCategories } from '../../hooks/useCategories';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { whatsappLink } from '../../utils/enquiry';
@@ -143,6 +143,12 @@ const Footer = () => {
                 <li>
                   <Mail size={16} aria-hidden="true" />
                   <a href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a>
+                </li>
+              )}
+              {settings.businessAddress && (
+                <li className="footer-address">
+                  <MapPin size={16} aria-hidden="true" />
+                  <Link to="/contact">{settings.businessAddress}</Link>
                 </li>
               )}
               {!wa && !settings.supportPhone && !settings.supportEmail && (
