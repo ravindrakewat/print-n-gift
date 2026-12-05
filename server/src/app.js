@@ -26,6 +26,7 @@ const bannerRoutes = require('./routes/bannerRoutes');
 const mediaRoutes = require('./routes/mediaRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const enquiryRoutes = require('./routes/enquiryRoutes');
+const billingRoutes = require('./routes/billingRoutes');
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -172,6 +173,7 @@ app.use('/api/banners', bannerRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/enquiries', enquiryRoutes);
+app.use('/api/billing', billingRoutes);
 
 // ─── Errors ──────────────────────────────────────────────────
 app.use(notFound);

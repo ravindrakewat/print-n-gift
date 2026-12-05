@@ -85,6 +85,10 @@ const applyPaid = async (e, payment, { razorpayPaymentId = '', by = 'SYSTEM', by
   }
   e.timeline.push({ status: e.status, note: notes.join(' — '), visibleToCustomer: true, by, byName });
   await e.save();
+  // Keep the bill for this order (if one was made) up to date.
+  await require('./billingService')
+    .onEnquiryPaymentReceived(e)
+    .catch((err) => console.error('[Billing] Could not copy enquiry payment to its bill:', err.message));
   await notifyPaid(e, payment);
   return true;
 };

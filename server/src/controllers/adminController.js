@@ -953,6 +953,33 @@ const updateAdminSettings = async (req, res, next) => {
           };
         });
       }
+      // Bill payment details and numbering.
+      if (req.body.billing && typeof req.body.billing === 'object') {
+        const b = req.body.billing;
+        const str = (v, max) => String(v ?? '').trim().slice(0, max);
+        const upiId = str(b.upiId, 80);
+        if (upiId && !/^[\w.-]{2,}@[a-zA-Z][\w.-]{1,}$/.test(upiId)) throw new ApiError(400, 'UPI ID should look like yourname@okhdfcbank.');
+        const ifsc = str(b.ifsc, 11).toUpperCase();
+        if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new ApiError(400, 'IFSC should be 11 characters, e.g. HDFC0001234.');
+        const prefix = (v, fallback) => {
+          const p = str(v, 6).toUpperCase();
+          if (p && !/^[A-Z0-9-]{1,6}$/.test(p)) throw new ApiError(400, 'Bill number prefixes can use letters, numbers and - (up to 6).');
+          return p || fallback;
+        };
+        const rate = Number(b.defaultGstRate);
+        settings.billing = {
+          upiId,
+          bankName: str(b.bankName, 80),
+          accountName: str(b.accountName, 100),
+          accountNumber: str(b.accountNumber, 30).replace(/\s/g, ''),
+          ifsc,
+          branch: str(b.branch, 100),
+          taxPrefix: prefix(b.taxPrefix, 'PNG'),
+          billPrefix: prefix(b.billPrefix, 'PNGB'),
+          defaultGstRate: [0, 5, 12, 18, 28].includes(rate) ? rate : 18,
+          terms: str(b.terms, 1500),
+        };
+      }
       // Store only digits for WhatsApp; add India's code to a bare 10-digit mobile number.
       if (typeof req.body.whatsappNumber === 'string') {
         const digits = req.body.whatsappNumber.replace(/\D/g, '');

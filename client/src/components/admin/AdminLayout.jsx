@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Package, Layers, Boxes, ShoppingBag, Truck, FileText, Users, Ticket, MessageSquare, Image,
-  BarChart2, Settings, CreditCard, Menu, X, PanelLeftClose, PanelLeftOpen, Store, LogOut, MessagesSquare, Hammer, ChevronDown,
+  BarChart2, Settings, CreditCard, Receipt, BookUser, Menu, X, PanelLeftClose, PanelLeftOpen, Store, LogOut, MessagesSquare, Hammer, ChevronDown,
 } from 'lucide-react';
 import { useT, LanguageToggle } from '../../i18n';
 import { useAuth } from '../../context/AuthContext';
@@ -12,6 +12,7 @@ import { adminListEnquiries } from '../../services/enquiryService';
 const NAV = [
   ['Overview', [['Dashboard', LayoutDashboard, '/admin/dashboard']]],
   ['Work', [['Enquiries', MessagesSquare, '/admin/enquiries'], ['Jobs', Hammer, '/admin/jobs'], ['Payments', CreditCard, '/admin/payments']]],
+  ['Billing', [['Bills', Receipt, '/admin/bills'], ['Customer accounts', BookUser, '/admin/parties']]],
   ['Catalogue', [['Products', Package, '/admin/products'], ['Categories', Layers, '/admin/categories'], ['Banners', Image, '/admin/banners'], ['Reviews', MessageSquare, '/admin/reviews']]],
   ['Store', [['Customers', Users, '/admin/customers'], ['Settings', Settings, '/admin/settings']]],
 ];

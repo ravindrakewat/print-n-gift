@@ -69,6 +69,13 @@ const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
 const AdminShipments = lazy(() => import('./pages/admin/AdminShipments'));
 const AdminInvoices = lazy(() => import('./pages/admin/AdminInvoices'));
 const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'));
+const AdminBills = lazy(() => import('./pages/admin/AdminBills'));
+const AdminBillForm = lazy(() => import('./pages/admin/AdminBillForm'));
+const AdminBillDetail = lazy(() => import('./pages/admin/AdminBillDetail'));
+const AdminParties = lazy(() => import('./pages/admin/AdminParties'));
+const AdminPartyDetail = lazy(() => import('./pages/admin/AdminPartyDetail'));
+const BillView = lazy(() => import('./pages/BillView'));
+const StatementView = lazy(() => import('./pages/BillView').then((m) => ({ default: m.StatementView })));
 
 function CustomerLayout({ children }) {
   const location = useLocation();
@@ -112,6 +119,10 @@ function AppShell() {
               <QuickEnquiryProvider>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
+                  {/* Bills and statements shared with customers (no login, no store layout). */}
+                  <Route path="/bill/:token" element={<BillView />} />
+                  <Route path="/statement/:token" element={<StatementView />} />
+
                   {/* Printable receipt: admin only, without the admin layout. */}
                   <Route
                     path="/admin/receipt/:enquiryNumber"
@@ -147,6 +158,12 @@ function AppShell() {
                     <Route path="shipments" element={<AdminShipments />} />
                     <Route path="invoices" element={<AdminInvoices />} />
                     <Route path="payments" element={<AdminPayments />} />
+                    <Route path="bills" element={<AdminBills />} />
+                    <Route path="bills/new" element={<AdminBillForm />} />
+                    <Route path="bills/:id" element={<AdminBillDetail />} />
+                    <Route path="bills/:id/edit" element={<AdminBillForm />} />
+                    <Route path="parties" element={<AdminParties />} />
+                    <Route path="parties/:id" element={<AdminPartyDetail />} />
                     <Route path="customers" element={<AdminCustomers />} />
                     <Route path="customers/:id" element={<AdminCustomerDetail />} />
                     <Route path="coupons" element={<AdminCoupons />} />

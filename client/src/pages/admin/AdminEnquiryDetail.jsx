@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Phone, Mail, Download, Lock, Save, User, History, Printer } from 'lucide-react';
+import { Phone, Mail, Download, Lock, Save, User, History, Printer, Receipt } from 'lucide-react';
+import { listBills } from '../../services/billingService';
 import { adminGetEnquiry, adminUpdateEnquiry } from '../../services/enquiryService';
 import { PageHeader, Panel, useToast } from '../../components/admin/AdminUI';
 import { WhatsAppIcon } from '../../components/common/WhatsAppButton';
@@ -51,6 +52,15 @@ const AdminEnquiryDetail = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Bills made for this order (billing section).
+  const [bills, setBills] = useState([]);
+  useEffect(() => {
+    listBills({ enquiry: enquiryNumber, limit: 10 })
+      .then((r) => setBills(r.data || []))
+      .catch(() => setBills([]));
+  }, [enquiryNumber]);
+  const activeBill = bills.find((b) => b.status === 'ISSUED');
 
   const update = async (body, message = 'Enquiry updated') => {
     setBusy(true);
@@ -108,6 +118,15 @@ const AdminEnquiryDetail = () => {
             <a className="btn btn-sm" href={`tel:+91${e.phone}`}>
               <Phone size={15} /> {t('Call')}
             </a>
+            {activeBill ? (
+              <Link className="btn btn-sm btn-primary" to={`/admin/bills/${activeBill._id}`}>
+                <Receipt size={15} /> {t('Bill {number}', { number: activeBill.billNumber })}
+              </Link>
+            ) : (
+              <Link className="btn btn-sm btn-primary" to={`/admin/bills/new?enquiry=${e.enquiryNumber}`}>
+                <Receipt size={15} /> {t('Make bill')}
+              </Link>
+            )}
             <Link className="btn btn-sm" to={`/admin/receipt/${e.enquiryNumber}`}>
               <Printer size={15} /> {t('Receipt')}
             </Link>

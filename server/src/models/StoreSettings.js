@@ -77,6 +77,24 @@ const storeSettingsSchema = new mongoose.Schema(
     invoiceContactPhone: { type: String, default: '', trim: true },
     invoiceContactEmail: { type: String, default: '', trim: true },
     pricesIncludeTax: { type: Boolean, default: true },
+
+    // Bills (admin billing): payment details printed on every bill, numbering and defaults.
+    billing: {
+      upiId: { type: String, trim: true, default: '' },
+      bankName: { type: String, trim: true, default: '' },
+      accountName: { type: String, trim: true, default: '' },
+      accountNumber: { type: String, trim: true, default: '' },
+      ifsc: { type: String, trim: true, uppercase: true, default: '' },
+      branch: { type: String, trim: true, default: '' },
+      taxPrefix: { type: String, trim: true, uppercase: true, default: 'PNG' },
+      billPrefix: { type: String, trim: true, uppercase: true, default: 'PNGB' },
+      defaultGstRate: { type: Number, min: 0, max: 28, default: 18 },
+      terms: {
+        type: String,
+        trim: true,
+        default: 'Goods once sold will not be taken back. Please check the design and spelling before approval. Subject to Indore jurisdiction.',
+      },
+    },
   },
   { timestamps: true }
 );

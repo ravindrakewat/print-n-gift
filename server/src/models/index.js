@@ -16,6 +16,10 @@ const StoreSettings = require('./StoreSettings');
 const Shipment = require('./Shipment');
 const Invoice = require('./Invoice');
 const Enquiry = require('./Enquiry');
+const Party = require('./Party');
+const Bill = require('./Bill');
+const BillPayment = require('./BillPayment');
+const Counter = require('./Counter');
 
 module.exports = {
   User,
@@ -36,5 +40,9 @@ module.exports = {
   Shipment,
   Invoice,
   Enquiry,
+  Party,
+  Bill,
+  BillPayment,
+  Counter,
 };
 

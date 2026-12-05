@@ -125,6 +125,18 @@ const AdminSettings = () => {
         invoiceContactEmail: s.invoiceContactEmail || '',
         invoiceContactPhone: s.invoiceContactPhone || '',
         pricesIncludeTax: s.pricesIncludeTax !== false,
+        billing: {
+          upiId: s.billing?.upiId || '',
+          bankName: s.billing?.bankName || '',
+          accountName: s.billing?.accountName || '',
+          accountNumber: s.billing?.accountNumber || '',
+          ifsc: s.billing?.ifsc || '',
+          branch: s.billing?.branch || '',
+          taxPrefix: s.billing?.taxPrefix || 'PNG',
+          billPrefix: s.billing?.billPrefix || 'PNGB',
+          defaultGstRate: String(s.billing?.defaultGstRate ?? 18),
+          terms: s.billing?.terms ?? '',
+        },
         teams: (s.teams || []).map((x) => ({ _id: x._id, name: x.name || '', leaderName: x.leaderName || '', leaderPhone: x.leaderPhone || '', members: x.members || '' })),
       });
     } catch (err) {
@@ -148,9 +160,11 @@ const AdminSettings = () => {
     setF((p) => ({ ...p, [k]: v, ...(k === 'state' && GST_STATE_CODES[v] ? { stateCode: GST_STATE_CODES[v] } : {}) }));
   };
 
+  const setBilling = (k) => (e) => setF((p) => ({ ...p, billing: { ...p.billing, [k]: e.target.value } }));
+
   const save = async (e) => {
     e.preventDefault();
-    const waDigits = f.whatsappNumber.replace(/D/g, '');
+    const waDigits = f.whatsappNumber.replace(/\D/g, '');
     if (waDigits && !(waDigits.length === 10 || (waDigits.length === 12 && waDigits.startsWith('91')))) {
       toast('Enter the WhatsApp number as 10 digits, e.g. 98765 43210.', 'error');
       return;
@@ -197,6 +211,7 @@ const AdminSettings = () => {
         invoiceContactEmail: f.invoiceContactEmail.trim(),
         invoiceContactPhone: f.invoiceContactPhone.trim(),
         pricesIncludeTax: f.pricesIncludeTax,
+        billing: { ...f.billing, defaultGstRate: Number(f.billing.defaultGstRate) },
         teams: f.teams.filter((x) => x.name.trim() || x.leaderPhone.trim()),
       });
       toast('Settings saved');
@@ -298,6 +313,50 @@ const AdminSettings = () => {
             <div className="stack">
               <Switch label="Online payments (Razorpay)" checked={f.prepaidAvailable} onChange={set('prepaidAvailable')} />
               <Switch label="Cash on delivery" checked={f.codAvailable} onChange={set('codAvailable')} />
+            </div>
+          </Panel>
+
+          <Panel title="Bills — payment details & numbering">
+            <p className="text-sm muted" style={{ marginBottom: 'var(--space-4)' }}>
+              {t('Printed on every bill with a UPI QR code, so customers can pay straight away.')}
+            </p>
+            <div className="form-grid">
+              <Field label="UPI ID" hint="e.g. printngift@okhdfcbank — used for the QR code" className="span-2">
+                <input className="input" value={f.billing.upiId} onChange={setBilling('upiId')} autoCapitalize="none" />
+              </Field>
+              <Field label="Bank name">
+                <input className="input" value={f.billing.bankName} onChange={setBilling('bankName')} />
+              </Field>
+              <Field label="Branch">
+                <input className="input" value={f.billing.branch} onChange={setBilling('branch')} />
+              </Field>
+              <Field label="Account name" className="span-2">
+                <input className="input" value={f.billing.accountName} onChange={setBilling('accountName')} />
+              </Field>
+              <Field label="Account number">
+                <input className="input" inputMode="numeric" value={f.billing.accountNumber} onChange={setBilling('accountNumber')} />
+              </Field>
+              <Field label="IFSC">
+                <input className="input" value={f.billing.ifsc} onChange={setBilling('ifsc')} maxLength={11} style={{ textTransform: 'uppercase' }} />
+              </Field>
+              <Field label="GST bill number prefix" hint={`e.g. ${f.billing.taxPrefix || 'PNG'}/26-27/0001`}>
+                <input className="input" value={f.billing.taxPrefix} onChange={setBilling('taxPrefix')} maxLength={6} style={{ textTransform: 'uppercase' }} />
+              </Field>
+              <Field label="Non-GST bill number prefix" hint={`e.g. ${f.billing.billPrefix || 'PNGB'}/26-27/0001`}>
+                <input className="input" value={f.billing.billPrefix} onChange={setBilling('billPrefix')} maxLength={6} style={{ textTransform: 'uppercase' }} />
+              </Field>
+              <Field label="Default GST rate for new lines">
+                <select className="select" value={f.billing.defaultGstRate} onChange={setBilling('defaultGstRate')}>
+                  {['0', '5', '12', '18', '28'].map((r) => (
+                    <option key={r} value={r}>
+                      {r}%
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Terms printed on bills" className="span-2">
+                <textarea className="textarea" rows={3} value={f.billing.terms} onChange={setBilling('terms')} maxLength={1500} />
+              </Field>
             </div>
           </Panel>
 
