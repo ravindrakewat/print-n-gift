@@ -1,0 +1,112 @@
+/* Staff: workers, attendance, salary, slips */
+.admin-no-access { display: grid; justify-items: center; gap: var(--space-3); text-align: center; padding: var(--space-12, 48px) var(--space-4); color: var(--ink-700); }
+
+.staff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--space-4); margin-bottom: var(--space-4); align-items: start; }
+.staff-grid > .admin-panel { margin: 0; }
+.staff-dl { display: grid; gap: var(--space-2); margin: 0; }
+.staff-dl > div { display: grid; grid-template-columns: 140px 1fr; gap: var(--space-3); }
+.staff-dl dt { color: var(--color-text-muted); }
+.staff-dl dd { margin: 0; }
+.staff-month-bar { margin: var(--space-5) 0 var(--space-3); flex-wrap: wrap; gap: var(--space-3); }
+.staff-month-bar h2 { margin: 0; }
+.staff-balance { font-size: var(--text-xl, 1.25rem); margin: 0 0 var(--space-3); }
+.text-warning { color: var(--color-warning); }
+.btn-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+.perm-list { margin: var(--space-2) 0 var(--space-3); padding-left: 1.2em; display: grid; gap: 2px; }
+.perm-picker { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); margin: 0; }
+.perm-picker legend { padding: 0 var(--space-1); }
+.perm-picker .btn { justify-self: start; }
+.seg-choice { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+
+.month-nav { display: inline-flex; align-items: center; gap: var(--space-2); }
+.month-nav strong { min-width: 9.5em; text-align: center; }
+.month-nav .input { width: auto; }
+
+/* Money entries */
+.ledger { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.ledger li { display: grid; grid-template-columns: 1fr auto auto; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; border-top: 1px solid var(--ink-100); }
+.ledger li.is-void { opacity: 0.6; }
+.ledger li.is-void .ledger-amt { text-decoration: line-through; }
+.ledger-amt { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ledger-amt.is-plus { color: var(--color-success); }
+.ledger-amt.is-minus { color: var(--ink-800); }
+
+/* Salary worked out */
+.salary-calc { display: grid; gap: 6px; margin: var(--space-3) 0 0; padding: var(--space-3); background: var(--paper-50); border-radius: var(--radius-md); }
+.salary-calc > div { display: flex; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.salary-calc dt { color: var(--color-text-muted); }
+.salary-calc dd { margin: 0; text-align: right; }
+.salary-calc-total { border-top: 1px solid var(--color-border); padding-top: 6px; font-weight: 700; }
+.salary-calc-total dt { color: inherit; }
+.salary-calc p { margin: 0; }
+.salary-actions { white-space: nowrap; text-align: right; }
+.salary-actions .btn { margin-left: 4px; }
+
+/* Attendance calendar (one worker) */
+.att-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.att-cal-head { font-size: 11px; text-align: center; color: var(--color-text-muted); font-weight: 600; }
+.att-cal-day { display: grid; place-items: center; gap: 0; min-height: 46px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); cursor: pointer; padding: 2px; font: inherit; }
+.att-cal-day:disabled { cursor: default; opacity: 0.45; }
+.att-cal-day.is-sunday .att-cal-num { color: var(--color-danger); }
+.att-cal-day.is-today { outline: 2px solid var(--brand-700); outline-offset: 1px; }
+.att-cal-num { font-size: 11px; color: var(--color-text-muted); }
+.att-cal-mark { font-weight: 700; font-size: 13px; min-height: 1em; }
+:is(.att-cal-day, .att-mark, .att-month td, .slip-days span).is-success { background: var(--color-success-bg); color: var(--color-success); }
+:is(.att-cal-day, .att-mark, .att-month td, .slip-days span).is-danger { background: var(--color-danger-bg); color: var(--color-danger); }
+:is(.att-cal-day, .att-mark, .att-month td, .slip-days span).is-warning { background: var(--color-warning-bg); color: var(--color-warning); }
+:is(.att-cal-day, .att-mark, .att-month td, .slip-days span).is-info { background: var(--color-info-bg); color: var(--color-info); }
+.att-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-2) 0 0; }
+
+/* Daily attendance */
+.att-day-bar { margin-bottom: var(--space-3); flex-wrap: wrap; gap: var(--space-2); }
+.att-day-bar p { margin: 0; }
+.att-day { list-style: none; margin: 0; padding: 0; }
+.att-day li { display: grid; grid-template-columns: minmax(140px, 1fr) auto minmax(120px, 220px); gap: var(--space-3); align-items: center; padding: var(--space-3) 0; border-top: 1px solid var(--ink-100); }
+.att-day-who { display: grid; }
+.att-marks { display: flex; gap: 4px; }
+.att-mark { min-width: 40px; min-height: 40px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); font-weight: 700; cursor: pointer; font: inherit; font-weight: 700; }
+.att-mark.is-on { border-color: currentColor; }
+.att-save { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) 0 var(--space-1); background: var(--color-surface); border-top: 1px solid var(--color-border); margin-top: var(--space-2); }
+@media (max-width: 640px) {
+  .att-day li { grid-template-columns: 1fr; gap: var(--space-2); }
+  .att-marks { justify-content: space-between; }
+  .att-mark { flex: 1; }
+  .staff-dl > div { grid-template-columns: 1fr; gap: 0; }
+}
+
+/* Month register */
+.att-month-wrap { overflow-x: auto; }
+.att-month { font-size: 12px; }
+.att-month th, .att-month td { padding: 4px 3px !important; text-align: center; min-width: 22px; }
+.att-month .att-month-name { text-align: left; position: sticky; left: 0; background: var(--color-surface); min-width: 120px; white-space: nowrap; z-index: 1; }
+.att-month th.is-sunday { color: var(--color-danger); }
+
+/* Salary slip */
+.slip-page { max-width: 760px; margin: 0 auto; }
+.slip-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.slip { background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-6); }
+.slip-head { display: flex; justify-content: space-between; gap: var(--space-4); border-bottom: 2px solid var(--brand-900); padding-bottom: var(--space-3); margin-bottom: var(--space-4); }
+.slip-head h1 { font-size: 1.4rem; margin: 0; }
+.slip-head p { margin: 0; }
+.slip-title { display: grid; text-align: right; }
+.slip-title strong { font-size: 1.1rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.slip-who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); }
+.slip-who dt { color: var(--color-text-muted); font-size: var(--text-xs); }
+.slip-who dd { margin: 0; font-weight: 600; }
+.slip-h { font-size: 0.95rem; margin: var(--space-5) 0 var(--space-2); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-700); }
+.slip-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 3px; margin-bottom: var(--space-2); }
+.slip-days span { display: grid; place-items: center; border: 1px solid var(--ink-100); border-radius: 4px; font-size: 12px; font-weight: 700; padding: 2px 0; }
+.slip-days small { font-size: 9px; font-weight: 400; color: var(--color-text-muted); }
+.slip-table td { padding: 6px 8px !important; }
+.slip-total td { font-weight: 700; border-top: 2px solid var(--ink-800); }
+.slip-sign { display: flex; justify-content: space-between; margin-top: 64px; font-size: var(--text-sm); }
+.slip-sign span { border-top: 1px solid var(--ink-700); padding-top: 6px; min-width: 180px; text-align: center; }
+@media print {
+  .slip { border: 0; padding: 0; }
+  .slip-page { max-width: none; }
+  .slip-days span, .att-month td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.card-header:has(.month-nav) { flex-wrap: wrap; gap: var(--space-2); }
+.label-icon { display: flex; align-items: center; gap: 6px; }
+.salary-table td:nth-child(2) { white-space: nowrap; }
+@media (max-width: 640px) { .month-nav .input { max-width: 150px; } }

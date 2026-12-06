@@ -34,8 +34,10 @@ const validateLogin = (req, res, next) => {
   const { email, password } = req.body;
   const errors = [];
 
-  if (typeof email !== 'string' || email.length > 254 || !EMAIL_REGEX.test(email.trim())) {
-    errors.push('Valid email is required');
+  // Staff sign in with their 10-digit mobile number; everyone else with email.
+  const isMobile = typeof email === 'string' && PHONE_REGEX.test(email.trim());
+  if (!isMobile && (typeof email !== 'string' || email.length > 254 || !EMAIL_REGEX.test(email.trim()))) {
+    errors.push('Valid email or mobile number is required');
   }
   if (typeof password !== 'string' || !password || password.length > 128) {
     errors.push('Password is required');

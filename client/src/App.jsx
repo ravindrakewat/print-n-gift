@@ -78,6 +78,13 @@ const BillView = lazy(() => import('./pages/BillView'));
 const StatementView = lazy(() => import('./pages/BillView').then((m) => ({ default: m.StatementView })));
 const ReceiptView = lazy(() => import('./pages/BillView').then((m) => ({ default: m.ReceiptView })));
 const AdminBillPayments = lazy(() => import('./pages/admin/AdminBillPayments'));
+const AdminStaff = lazy(() => import('./pages/admin/AdminStaff'));
+const AdminStaffDetail = lazy(() => import('./pages/admin/AdminStaffDetail'));
+const AdminSalarySlip = lazy(() => import('./pages/admin/AdminSalarySlip'));
+const AdminAttendance = lazy(() => import('./pages/admin/AdminAttendance'));
+const AdminSalary = lazy(() => import('./pages/admin/AdminSalary'));
+const AdminMe = lazy(() => import('./pages/admin/AdminMe'));
+const AdminHome = lazy(() => import('./pages/admin/AdminHome'));
 
 function CustomerLayout({ children }) {
   const location = useLocation();
@@ -130,7 +137,7 @@ function AppShell() {
                   <Route
                     path="/admin/receipt/:enquiryNumber"
                     element={
-                      <ProtectedRoute allowedRoles={['admin', 'ADMIN']}>
+                      <ProtectedRoute allowedRoles={['admin', 'ADMIN', 'staff']}>
                         <AdminReceipt />
                       </ProtectedRoute>
                     }
@@ -140,12 +147,18 @@ function AppShell() {
                   <Route
                     path="/admin"
                     element={
-                      <ProtectedRoute allowedRoles={['admin', 'ADMIN']}>
+                      <ProtectedRoute allowedRoles={['admin', 'ADMIN', 'staff']}>
                         <AdminLayout />
                       </ProtectedRoute>
                     }
                   >
-                    <Route index element={<Navigate to="/admin/dashboard" replace />} />
+                    <Route index element={<AdminHome />} />
+                    <Route path="me" element={<AdminMe />} />
+                    <Route path="staff" element={<AdminStaff />} />
+                    <Route path="staff/:id" element={<AdminStaffDetail />} />
+                    <Route path="staff/:id/slip/:month" element={<AdminSalarySlip />} />
+                    <Route path="attendance" element={<AdminAttendance />} />
+                    <Route path="salary" element={<AdminSalary />} />
                     <Route path="dashboard" element={<AdminDashboard />} />
                     <Route path="enquiries" element={<AdminEnquiries />} />
                     <Route path="enquiries/new" element={<AdminWalkIn />} />

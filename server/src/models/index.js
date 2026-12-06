@@ -22,6 +22,9 @@ const BillPayment = require('./BillPayment');
 const Counter = require('./Counter');
 const BillActivity = require('./BillActivity');
 const BillPayLink = require('./BillPayLink');
+const Staff = require('./Staff');
+const Attendance = require('./Attendance');
+const StaffTxn = require('./StaffTxn');
 
 module.exports = {
   User,
@@ -48,5 +51,8 @@ module.exports = {
   Counter,
   BillActivity,
   BillPayLink,
+  Staff,
+  Attendance,
+  StaffTxn,
 };
 

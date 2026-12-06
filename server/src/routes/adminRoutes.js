@@ -43,10 +43,13 @@ const {
 
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const { preventCache } = require('../middleware/cacheMiddleware');
+const { staffGate } = require('../middleware/staffGate');
 
-// All Admin Endpoints Require Authentication + Admin Role + Anti-Caching
+// All admin endpoints need a login: the owner (admin) sees everything; staff only what
+// their permissions allow (staffGate denies anything without a rule). No caching.
 router.use(protect);
-router.use(authorizeRoles('admin', 'ADMIN'));
+router.use(authorizeRoles('admin', 'ADMIN', 'staff'));
+router.use(staffGate);
 router.use(preventCache);
 
 // Dashboard & Metrics
@@ -101,6 +104,25 @@ router.post('/billing/paylinks/sync', billing.syncPayLinks);
 router.post('/billing/paylinks/:id/cancel', billing.cancelPayLink);
 router.get('/billing/activity', billing.listActivity);
 router.post('/billing/activity/share', billing.logShare);
+// Staff: workers, logins, attendance, salary and advances, work done
+const staff = require('../controllers/staffController');
+router.get('/staff/me', staff.me);
+router.get('/staff/attendance', staff.dayAttendance);
+router.put('/staff/attendance', staff.markAttendance);
+router.get('/staff/attendance/month', staff.monthAttendance);
+router.get('/staff/salary', staff.salarySheet);
+router.post('/staff/txns/:txnId/void', staff.voidTxn);
+router.get('/staff', staff.list);
+router.post('/staff', staff.create);
+router.get('/staff/:id', staff.get);
+router.patch('/staff/:id', staff.update);
+router.put('/staff/:id/login', staff.setLogin);
+router.delete('/staff/:id/login', staff.removeLogin);
+router.post('/staff/:id/txns', staff.addTxn);
+router.post('/staff/:id/salary', staff.finalizeSalary);
+router.get('/staff/:id/slip', staff.slip);
+router.get('/staff/:id/jobs', staff.jobs);
+
 // Product & Inventory Management
 router.get('/products', getAdminProducts);
 router.get('/products/:id', getAdminProductDetail);

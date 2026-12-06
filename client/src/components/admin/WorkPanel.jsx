@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, Check, MapPin, Ruler, Save, Trash2, Truck, CalendarDays, Users } from 'lucide-react';
+import { Camera, Check, MapPin, Ruler, Save, Trash2, Truck, CalendarDays, Users, HardHat } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { can, isOwner } from '../../utils/permissions';
 import { Panel } from './AdminUI';
 import { WhatsAppIcon } from '../common/WhatsAppButton';
 import { Field } from '../ui';
@@ -32,6 +34,9 @@ const installForm = (e) => ({
  */
 const WorkPanel = ({ enquiry: e, onChange, toast }) => {
   const { t } = useT();
+  const { user } = useAuth();
+  // Fitters / helpers with "only my jobs" update progress; the owner and job managers plan the work.
+  const ownOnly = !can(user, 'jobs');
   const [busy, setBusy] = useState('');
   const [size, setSize] = useState(() => sizeForm(e));
   const [ins, setIns] = useState(() => installForm(e));
@@ -66,6 +71,13 @@ const WorkPanel = ({ enquiry: e, onChange, toast }) => {
   const team = teams.find((x) => String(x._id) === String(work.teamId));
   const leaderPhone = team?.leaderPhone || work.teamPhone;
   const card = teamWhatsappLink(leaderPhone, jobCardText({ ...e, balanceDue: e.quotedAmount != null ? Math.max(0, e.quotedAmount - (e.amountPaid || 0)) : 0 }, t));
+
+  const assigned = (work.assignedStaff || []).map((a) => String(a.staff));
+  const staffList = e.staff || [];
+  const toggleWorker = (id) => {
+    const next = assigned.includes(id) ? assigned.filter((x) => x !== id) : [...assigned, id];
+    save('staff', { staffIds: next }, 'Workers saved');
+  };
 
   const addPhotos = async (files) => {
     let added = 0;
@@ -103,8 +115,74 @@ const WorkPanel = ({ enquiry: e, onChange, toast }) => {
           </div>
         </div>
 
+        {/* Workers given this job */}
+        <div>
+          <p className="field-label label-icon">
+            <HardHat size={14} aria-hidden="true" /> {t('Workers on this job')}
+          </p>
+          {ownOnly ? (
+            <p className="text-sm">{(work.assignedStaff || []).map((a) => a.name).join(', ') || t('Not given to anyone by name')}</p>
+          ) : staffList.length ? (
+            <>
+              <div className="chip-row chip-wrap" role="group" aria-label={t('Workers on this job')}>
+                {staffList.map((s) => {
+                  const on = assigned.includes(String(s._id));
+                  return (
+                    <button key={s._id} type="button" className="chip" aria-pressed={on} disabled={busy === 'staff'} onClick={() => toggleWorker(String(s._id))}>
+                      {on && <Check size={13} aria-hidden="true" />} {s.name}
+                    </button>
+                  );
+                })}
+              </div>
+              {(work.assignedStaff || []).length > 0 && (
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                  {(work.assignedStaff || []).map((a) => {
+                    const s = staffList.find((x) => String(x._id) === String(a.staff));
+                    const link = s?.phone ? teamWhatsappLink(s.phone, jobCardText({ ...e, balanceDue: e.quotedAmount != null ? Math.max(0, e.quotedAmount - (e.amountPaid || 0)) : 0 }, t)) : '';
+                    return link ? (
+                      <a key={String(a.staff)} className="btn btn-sm btn-whatsapp" href={link} target="_blank" rel="noopener noreferrer">
+                        <WhatsAppIcon size={14} /> {t('Send to {name}', { name: a.name })}
+                      </a>
+                    ) : null;
+                  })}
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="text-sm muted">
+              {isOwner(user) ? (
+                <>
+                  {t('Add your workers in')}{' '}
+                  <Link className="link" to="/admin/staff">
+                    {t('Staff')}
+                  </Link>
+                </>
+              ) : (
+                t('No staff added yet.')
+              )}
+            </p>
+          )}
+        </div>
+
         {/* Size & site */}
-        {showSize ? (
+        {ownOnly ? (
+          hasSignage(e) && (
+            <div className="work-box">
+              <p className="work-box-title">
+                <Ruler size={15} aria-hidden="true" /> {t('Hoarding size & site')}
+              </p>
+              <p className="text-sm">
+                {[e.signage?.material, e.signage?.width && e.signage?.height ? `${e.signage.width} × ${e.signage.height} ft${e.signage.quantity > 1 ? ` × ${e.signage.quantity}` : ''}` : '', e.signage?.sqft ? `${e.signage.sqft} sq ft` : ''].filter(Boolean).join(' · ')}
+              </p>
+              {e.signage?.siteAddress && <p className="text-sm">{e.signage.siteAddress}</p>}
+              {e.signage?.mapLink && (
+                <a className="btn btn-sm btn-ghost" href={e.signage.mapLink} target="_blank" rel="noopener noreferrer">
+                  <MapPin size={14} /> {t('Open map')}
+                </a>
+              )}
+            </div>
+          )
+        ) : showSize ? (
           <form
             className="work-box"
             onSubmit={(ev) => {
@@ -161,12 +239,35 @@ const WorkPanel = ({ enquiry: e, onChange, toast }) => {
             </p>
             <span className={`badge ${INSTALL[installStatus][1] ? `badge-${INSTALL[installStatus][1]}` : ''}`}>{t(INSTALL[installStatus][0])}</span>
           </div>
+          {!ownOnly && (
           <label className="check">
             <input type="checkbox" checked={needsInstall} disabled={busy === 'need'} onChange={(ev) => save('need', { install: { needed: ev.target.checked } })} /> {t('Our team will install this')}
           </label>
+          )}
 
           {needsInstall && (
             <>
+              {ownOnly ? (
+                <form
+                  className="stack"
+                  onSubmit={(ev) => {
+                    ev.preventDefault();
+                    save('install', { install: { note: ins.note } }, 'Saved');
+                  }}
+                >
+                  <p className="text-sm">
+                    {work.installDate ? t('Installation on {date}', { date: new Date(work.installDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) }) : t('Date not fixed yet')}
+                    {work.installTime ? ` · ${t(work.installTime)}` : ''}
+                  </p>
+                  <Field label="Note">
+                    <input className="input" maxLength={1000} value={ins.note} onChange={(ev) => setIns((s) => ({ ...s, note: ev.target.value }))} />
+                  </Field>
+                  <button type="submit" className="btn btn-sm" disabled={busy === 'install'} style={{ alignSelf: 'flex-start' }}>
+                    {busy === 'install' ? <span className="spinner" aria-hidden="true" /> : <Save size={14} />} {t('Save note')}
+                  </button>
+                </form>
+              ) : (
+              <>
               {!teams.length && (
                 <p className="text-sm muted">
                   {t('Add your teams first in')}{' '}
@@ -227,6 +328,8 @@ const WorkPanel = ({ enquiry: e, onChange, toast }) => {
                   )}
                 </div>
               </form>
+              </>
+              )}
 
               {work.teamName && (
                 <p className="text-sm row" style={{ gap: 6 }}>

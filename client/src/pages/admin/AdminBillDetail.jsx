@@ -9,6 +9,8 @@ import BillDocument from '../../components/billing/BillDocument';
 import { PaymentModal } from '../../components/billing/BillingModals';
 import { BillStatus } from './AdminBills';
 import adminService from '../../services/adminService';
+import { useAuth } from '../../context/AuthContext';
+import { can } from '../../utils/permissions';
 import { getBill, cancelBill, downloadBillPdf, publicBillQrUrl, logShare } from '../../services/billingService';
 import { errorMessage, formatDate, formatINR } from '../../utils/format';
 import { billWhatsapp, billLink, copyText, paidViaText } from '../../utils/billing';
@@ -18,6 +20,8 @@ const AdminBillDetail = () => {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const { t } = useT();
+  const { user } = useAuth();
+  const manage = can(user, 'billing.manage');
   const [toast, toastNode] = useToast();
   const [bill, setBill] = useState(null);
   const [pay, setPay] = useState({});
@@ -165,7 +169,7 @@ const AdminBillDetail = () => {
               <IndianRupee size={17} /> {t('Record payment')}
             </button>
           )}
-          {!cancelled && (
+          {!cancelled && manage && (
             <button type="button" className="btn btn-ghost bill-danger" onClick={() => setCancelOpen(true)}>
               <Ban size={17} /> {t('Cancel bill')}
             </button>

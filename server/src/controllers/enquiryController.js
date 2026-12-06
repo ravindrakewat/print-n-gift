@@ -42,12 +42,34 @@ const adminList = handle(async (req, res) => {
 });
 
 // GET /api/admin/enquiries/:enquiryNumber
+const { can } = require('../utils/permissions');
+
+/**
+ * The enquiry as this login may see it. Staff who only handle jobs (no "enquiries"
+ * permission) get the job card: no money, payments, internal notes or private timeline.
+ */
+const detailFor = async (user, enquiryNumber) => {
+  const e = await enquiryService.adminGetEnquiry(enquiryNumber);
+  const jobs = require('../services/jobService');
+  jobs.assertJobAccess(e, user);
+  const { Staff } = require('../models');
+  if (!jobs.ownJobsOnly(user)) e.staff = await Staff.find({ isActive: true }).select('name staffRole phone').sort({ name: 1 }).lean();
+  if (user && user.role === 'staff' && !can(user, 'enquiries')) {
+    e.jobView = true;
+    for (const k of ['payments', 'quotedAmount', 'amountPaid', 'internalNotes', 'attribution', 'budget', 'email', 'user', 'previousEnquiries']) delete e[k];
+    e.timeline = (e.timeline || []).filter((t) => t.visibleToCustomer !== false || /^Work given to|^Workers removed/.test(t.note || ''));
+  }
+  return e;
+};
+
 const adminDetail = handle(async (req, res) => {
   // Pick up payments made through links (the webhook can't reach a local or firewalled server).
-  await require('../services/enquiryPaymentService')
-    .syncEnquiryPayments(req.params.enquiryNumber)
-    .catch(() => {});
-  const enquiry = await enquiryService.adminGetEnquiry(req.params.enquiryNumber);
+  if (can(req.user, 'enquiries')) {
+    await require('../services/enquiryPaymentService')
+      .syncEnquiryPayments(req.params.enquiryNumber)
+      .catch(() => {});
+  }
+  const enquiry = await detailFor(req.user, req.params.enquiryNumber);
   return sendSuccess(res, 200, 'Enquiry fetched', enquiry);
 });
 
@@ -63,7 +85,7 @@ const enquiryPayments = require('../services/enquiryPaymentService');
 const withDetail = (fn, message) =>
   handle(async (req, res) => {
     const e = await fn(req);
-    const detail = await enquiryService.adminGetEnquiry(e.enquiryNumber);
+    const detail = await detailFor(req.user, e.enquiryNumber);
     return sendSuccess(res, 200, message, detail);
   });
 
@@ -88,13 +110,13 @@ const jobs = require('../services/jobService');
 // PATCH /api/admin/enquiries/:enquiryNumber/work
 const adminUpdateWork = withDetail((req) => jobs.updateWork(req.params.enquiryNumber, req.body, req.user), 'Job updated');
 // POST /api/admin/enquiries/:enquiryNumber/work/photos
-const adminAddWorkPhoto = withDetail((req) => jobs.addPhoto(req.params.enquiryNumber, req.body), 'Photo added');
+const adminAddWorkPhoto = withDetail((req) => jobs.addPhoto(req.params.enquiryNumber, req.body, req.user), 'Photo added');
 // DELETE /api/admin/enquiries/:enquiryNumber/work/photos/:photoId
-const adminRemoveWorkPhoto = withDetail((req) => jobs.removePhoto(req.params.enquiryNumber, req.params.photoId), 'Photo removed');
+const adminRemoveWorkPhoto = withDetail((req) => jobs.removePhoto(req.params.enquiryNumber, req.params.photoId, req.user), 'Photo removed');
 // GET /api/admin/jobs
 const adminListJobs = handle(async (req, res) => {
-  const { jobs: rows, teams } = await jobs.listJobs();
-  return res.status(200).json({ success: true, message: 'Jobs fetched', data: rows, teams });
+  const { jobs: rows, teams, staff } = await jobs.listJobs(req.user);
+  return res.status(200).json({ success: true, message: 'Jobs fetched', data: rows, teams, staff });
 });
 
 // GET /api/admin/enquiry-payments  (history across all enquiries + summary)

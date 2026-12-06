@@ -3,7 +3,9 @@ import { NavLink, Outlet, Link, useLocation, useNavigate } from 'react-router-do
 import {
   LayoutDashboard, Package, Layers, Boxes, ShoppingBag, Truck, FileText, Users, Ticket, MessageSquare, Image,
   BarChart2, Settings, CreditCard, Receipt, BookUser, Wallet, Menu, X, PanelLeftClose, PanelLeftOpen, Store, LogOut, MessagesSquare, Hammer, ChevronDown,
+  HardHat, CalendarCheck, IndianRupee, UserCircle, Lock,
 } from 'lucide-react';
+import { canOpen, can, isOwner, isStaff } from '../../utils/permissions';
 import { useT, LanguageToggle } from '../../i18n';
 import { useAuth } from '../../context/AuthContext';
 import { adminListEnquiries } from '../../services/enquiryService';
@@ -14,6 +16,7 @@ const NAV = [
   ['Work', [['Enquiries', MessagesSquare, '/admin/enquiries'], ['Jobs', Hammer, '/admin/jobs'], ['Payments', CreditCard, '/admin/payments']]],
   ['Billing', [['Bills', Receipt, '/admin/bills'], ['Customer accounts', BookUser, '/admin/parties'], ['Payments received', Wallet, '/admin/receipts']]],
   ['Catalogue', [['Products', Package, '/admin/products'], ['Categories', Layers, '/admin/categories'], ['Banners', Image, '/admin/banners'], ['Reviews', MessageSquare, '/admin/reviews']]],
+  ['Staff', [['Staff', HardHat, '/admin/staff'], ['Attendance', CalendarCheck, '/admin/attendance'], ['Salary', IndianRupee, '/admin/salary']]],
   ['Store', [['Customers', Users, '/admin/customers'], ['Settings', Settings, '/admin/settings']]],
 ];
 const MORE = [
@@ -64,6 +67,13 @@ const AdminLayout = () => {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [newEnquiries, setNewEnquiries] = useState(0);
+  const staffLogin = isStaff(user);
+  // Staff see only the pages their permissions allow; the server refuses the rest anyway.
+  const nav = NAV.map(([group, items]) => [group, items.filter(([, , to]) => canOpen(user, to))]).filter(([, items]) => items.length);
+  if (staffLogin) nav.push(['Me', [['My page', UserCircle, '/admin/me']]]);
+  const more = MORE.filter(([, , to]) => canOpen(user, to));
+  const allowed = canOpen(user, location.pathname) || location.pathname === '/admin' || location.pathname === '/admin/';
+  const watchEnquiries = can(user, 'enquiries');
   const onMorePage = MORE.some(([, , to]) => location.pathname.startsWith(to));
   const [moreOpen, setMoreOpen] = useState(onMorePage);
   useEffect(() => {
@@ -75,6 +85,7 @@ const AdminLayout = () => {
   // short chime and the count shows in the browser tab title.
   const lastCount = useRef(null);
   useEffect(() => {
+    if (!watchEnquiries) return undefined;
     const check = () =>
       adminListEnquiries({ status: 'NEW', limit: 1 })
         .then((res) => {
@@ -87,7 +98,7 @@ const AdminLayout = () => {
     check();
     const timer = setInterval(check, 60000);
     return () => clearInterval(timer);
-  }, [location.pathname]);
+  }, [location.pathname, watchEnquiries]);
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\+?\)\s*/, '');
     document.title = newEnquiries ? `(${newEnquiries > 99 ? '99+' : newEnquiries}) ${base}` : base;
@@ -123,14 +134,14 @@ const AdminLayout = () => {
           <img src="/logo.svg" alt="" width="36" height="36" />
           <span className="admin-brand-text">
             <strong>Print-N-Gift</strong>
-            <span>Admin</span>
+            <span>{isOwner(user) ? 'Admin' : t('Staff')}</span>
           </span>
           <button type="button" className="admin-icon-btn admin-close-mobile" onClick={() => setMobileOpen(false)} aria-label="Close menu">
             <X size={20} />
           </button>
         </div>
         <nav className="admin-nav">
-          {NAV.map(([group, items]) => (
+          {nav.map(([group, items]) => (
             <div key={group} className="admin-nav-group">
               <p className="admin-nav-label">{t(group)}</p>
               {items.map(([label, Icon, to]) => (
@@ -146,18 +157,20 @@ const AdminLayout = () => {
               ))}
             </div>
           ))}
+          {more.length > 0 && (
           <div className="admin-nav-group">
             <button type="button" className="admin-nav-label admin-nav-more" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
               {t('More')} <ChevronDown size={14} aria-hidden="true" style={{ transform: moreOpen ? 'rotate(180deg)' : 'none' }} />
             </button>
             {moreOpen &&
-              MORE.map(([label, Icon, to]) => (
+              more.map(([label, Icon, to]) => (
                 <NavLink key={to} to={to} className="admin-nav-link" title={collapsed ? t(label) : undefined}>
                   <Icon size={18} aria-hidden="true" />
                   <span>{t(label)}</span>
                 </NavLink>
               ))}
           </div>
+          )}
         </nav>
         <div className="admin-sidebar-foot">
           <button type="button" className="admin-nav-link admin-collapse" onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
@@ -183,7 +196,7 @@ const AdminLayout = () => {
             </span>
             <span className="admin-user-name desktop-only">
               <strong>{user?.firstName} {user?.lastName}</strong>
-              <span className="text-xs muted">{user?.email}</span>
+              <span className="text-xs muted">{staffLogin ? user?.phone : user?.email}</span>
             </span>
           </div>
           <button type="button" className="admin-icon-btn" onClick={signOut} aria-label={t('Sign out')} title={t('Sign out')}>
@@ -191,7 +204,18 @@ const AdminLayout = () => {
           </button>
         </header>
         <main id="admin-main" className="admin-content" tabIndex={-1}>
-          <Outlet />
+          {allowed ? (
+            <Outlet />
+          ) : (
+            <div className="admin-no-access">
+              <Lock size={28} aria-hidden="true" />
+              <h1 className="h3">{t('You do not have access to this page')}</h1>
+              <p className="muted">{t('Ask the owner to give you access.')}</p>
+              <Link to="/admin" className="btn btn-sm">
+                {t('Go to my pages')}
+              </Link>
+            </div>
+          )}
         </main>
       </div>
     </div>

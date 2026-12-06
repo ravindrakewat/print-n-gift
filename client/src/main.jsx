@@ -6,6 +6,7 @@ import './styles/index.css';
 import './styles/enquiry.css';
 import './styles/storefront.css';
 import './styles/billing.css';
+import './styles/staff.css';
 
 // Remember the ad / campaign that brought this visitor before any redirect changes the URL.
 captureAttribution();

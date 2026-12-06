@@ -5,8 +5,9 @@ import c from './hi-c';
 import d from './hi-d';
 import e from './hi-e';
 import f from './hi-f';
+import g from './hi-g';
 
 // Billing words (e) first, so an existing translation elsewhere always wins.
-const hi = { ...e, ...f, ...a, ...b, ...c, ...d };
+const hi = { ...g, ...e, ...f, ...a, ...b, ...c, ...d };
 
 export default hi;

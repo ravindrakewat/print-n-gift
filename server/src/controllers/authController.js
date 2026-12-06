@@ -63,10 +63,13 @@ const registerUser = async (req, res, next) => {
 const loginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    const normalizedEmail = email.trim().toLowerCase();
+    const login = email.trim().toLowerCase();
 
+    // A 10-digit mobile number signs in a staff login; anything else is an email.
     // Select password explicitly since default select is false
-    const user = await User.findOne({ email: normalizedEmail }).select('+password');
+    const user = /^[6-9]\d{9}$/.test(login)
+      ? await User.findOne({ phone: login, role: 'staff' }).select('+password')
+      : await User.findOne({ email: login }).select('+password');
     if (!user) {
       // Spend the same time as a real comparison so response timing doesn't reveal which emails exist.
       await bcrypt.compare(password, DUMMY_HASH);

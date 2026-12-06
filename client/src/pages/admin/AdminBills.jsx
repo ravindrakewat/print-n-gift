@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Download, IndianRupee, Receipt, Wallet, CalendarRange, AlarmClock } from 'lucide-react';
 import { PageHeader, Toolbar, SearchBox, FilterSelect, DataTable, StatCard, useAdminList, useToast, Panel } from '../../components/admin/AdminUI';
+import { useAuth } from '../../context/AuthContext';
+import { can } from '../../utils/permissions';
 import { billingSummary, listBills, exportBillsCsv } from '../../services/billingService';
 import { errorMessage, formatDate, formatINR } from '../../utils/format';
 import { PAYMENT_STATUS, fyOf, todayKey, isOverdue } from '../../utils/billing';
@@ -39,6 +41,8 @@ const rangeOptions = () => {
 
 const AdminBills = () => {
   const { t } = useT();
+  const { user } = useAuth();
+  const manage = can(user, 'billing.manage'); // money totals and exports
   const [toast, toastNode] = useToast();
   const list = useAdminList(listBills, { filterKeys: ['status', 'gst', 'from', 'to'] });
   const { query, set } = list;
@@ -46,10 +50,11 @@ const AdminBills = () => {
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
+    if (!manage) return;
     billingSummary()
       .then((r) => setSummary(r.data))
       .catch(() => setSummary({}));
-  }, []);
+  }, [manage]);
 
   const ranges = rangeOptions();
   const currentRange = ranges.find(([, , from, to]) => from === (query.from || '') && to === (query.to || ''))?.[0] ?? 'custom';
@@ -76,9 +81,11 @@ const AdminBills = () => {
         description="GST and non-GST bills for gifts and hoardings. Share on WhatsApp, print or download as PDF."
         actions={
           <>
-            <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={exporting}>
-              <Download size={15} /> {t('Export for CA (Excel)')}
-            </button>
+            {manage && (
+              <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={exporting}>
+                <Download size={15} /> {t('Export for CA (Excel)')}
+              </button>
+            )}
             <Link to="/admin/bills/new" className="btn btn-sm btn-primary">
               <Plus size={16} /> {t('New bill')}
             </Link>
@@ -86,6 +93,7 @@ const AdminBills = () => {
         }
       />
 
+      {manage && (
       <div className="stat-grid">
         <StatCard label="Billed this month" value={formatINR(summary?.monthBilled)} hint={summary ? t('{count} bills', { count: summary.monthBills || 0 }) : undefined} icon={Receipt} loading={!summary} />
         <StatCard label="Received this month" value={formatINR(summary?.monthReceived)} icon={IndianRupee} tone="gold" loading={!summary} />
@@ -95,6 +103,7 @@ const AdminBills = () => {
         )}
         <StatCard label="Billed this financial year" value={formatINR(summary?.yearBilled)} hint={summary?.financialYear ? `FY ${summary.financialYear}` : undefined} icon={CalendarRange} tone="info" loading={!summary} />
       </div>
+      )}
 
       <Toolbar>
         <SearchBox value={query.search} onChange={(v) => set({ search: v })} placeholder="Bill no., customer or mobile" label="Search bills" />

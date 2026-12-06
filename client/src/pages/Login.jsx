@@ -8,6 +8,7 @@ import PasswordInput from '../components/account/PasswordInput';
 import { Field } from '../components/ui';
 import { errorMessage } from '../utils/format';
 import { t } from '../i18n';
+import { homePath } from '../utils/permissions';
 
 const Login = () => {
   usePageTitle('Sign in');
@@ -31,7 +32,8 @@ const Login = () => {
   const submit = async (e) => {
     e.preventDefault();
     const found = {};
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) found.email = 'Enter a valid email address';
+    const id = form.email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id) && !/^[6-9]\d{9}$/.test(id)) found.email = 'Enter a valid email address or 10-digit mobile number';
     if (!form.password) found.password = 'Enter your password';
     setErrors(found);
     if (Object.keys(found).length) return;
@@ -39,8 +41,10 @@ const Login = () => {
     setBusy(true);
     try {
       const res = await login({ email: form.email.trim(), password: form.password });
-      const isAdmin = res?.data?.user?.role === 'admin';
-      navigate(isAdmin && from === '/' ? '/admin/dashboard' : from, { replace: true });
+      const u = res?.data?.user;
+      // Staff logins go straight to their admin page; the owner to the dashboard.
+      if (u?.role === 'staff') navigate(from.startsWith('/admin') ? from : homePath(u), { replace: true });
+      else navigate(u?.role === 'admin' && from === '/' ? '/admin/dashboard' : from, { replace: true });
     } catch (err) {
       setError(err.response?.status === 429 ? errorMessage(err) : errorMessage(err, 'Incorrect email or password.'));
     } finally {
@@ -68,8 +72,8 @@ const Login = () => {
         </p>
       )}
       <form onSubmit={submit} noValidate className="stack" style={{ '--stack': 'var(--space-4)' }}>
-        <Field label={t("Email")} error={errors.email}>
-          <input className="input" type="email" autoComplete="email" inputMode="email" value={form.email} onChange={set('email')} autoFocus />
+        <Field label={t('Email or mobile (staff)')} error={errors.email}>
+          <input className="input" type="text" autoComplete="username" inputMode="email" value={form.email} onChange={set('email')} autoFocus />
         </Field>
         <div className="field">
           <div className="row-between">

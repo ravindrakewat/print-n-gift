@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Phone, MapPin, Printer, Truck, CalendarClock, ClipboardList, Users, Settings as SettingsIcon } from 'lucide-react';
+import { Phone, MapPin, Printer, Truck, CalendarClock, ClipboardList, Users, HardHat, Settings as SettingsIcon } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { can, isOwner } from '../../utils/permissions';
 import { PageHeader, StatCard, useToast } from '../../components/admin/AdminUI';
 import { WhatsAppIcon } from '../../components/common/WhatsAppButton';
 import { ErrorState, Skeleton } from '../../components/ui';
@@ -55,6 +57,11 @@ const JobCard = ({ job, onStage, busy, showStage = true }) => {
           ) : (
             s.siteAddress
           )}
+        </p>
+      )}
+      {(w.assignedStaff || []).length > 0 && (
+        <p className="job-meta">
+          <HardHat size={13} aria-hidden="true" /> {w.assignedStaff.map((a) => a.name).join(', ')}
         </p>
       )}
       {(w.installDate || w.teamName) && (
@@ -128,13 +135,16 @@ const AdminJobs = () => {
     }
   });
   const [team, setTeam] = useState('');
+  const [worker, setWorker] = useState('');
   const [busy, setBusy] = useState('');
+  const { user } = useAuth();
+  const ownOnly = !can(user, 'jobs');
 
   const load = useCallback(async () => {
     setError('');
     try {
       const res = await adminListJobs();
-      setData({ jobs: res.data || [], teams: res.teams || [] });
+      setData({ jobs: res.data || [], teams: res.teams || [], staff: res.staff || [] });
     } catch (err) {
       setError(errorMessage(err, 'Could not load jobs.'));
     }
@@ -163,7 +173,7 @@ const AdminJobs = () => {
   };
 
   const groups = useMemo(() => {
-    const jobs = data?.jobs || [];
+    const jobs = (data?.jobs || []).filter((j) => !worker || (j.work?.assignedStaff || []).some((a) => String(a.staff) === worker));
     const today = todayYmd();
     const tomorrow = tomorrowYmd();
     const install = jobs.filter((j) => j.work?.installStatus && j.work.installStatus !== 'NOT_NEEDED' && (!team || j.work.teamId === team));
@@ -184,7 +194,7 @@ const AdminJobs = () => {
       visitsToday: visits.filter((j) => ymd(j.work.siteVisitDate) === today),
       visitsLater: visits.filter((j) => ymd(j.work.siteVisitDate) > today),
     };
-  }, [data, team]);
+  }, [data, team, worker]);
 
   if (error) return <ErrorState message={error} onRetry={load} />;
 
@@ -194,12 +204,14 @@ const AdminJobs = () => {
     <>
       {toastNode}
       <PageHeader
-        title="Jobs"
-        description="Printing on your machine and installation by your teams — all confirmed work in one place."
+        title={ownOnly ? 'My jobs' : 'Jobs'}
+        description={ownOnly ? 'Work given to you or your team. Open a job to update progress and add photos.' : 'Printing on your machine and installation by your teams — all confirmed work in one place.'}
         actions={
-          <Link to="/admin/settings#teams" className="btn btn-sm">
-            <SettingsIcon size={15} /> {t('Teams')}
-          </Link>
+          isOwner(user) && (
+            <Link to="/admin/settings#teams" className="btn btn-sm">
+              <SettingsIcon size={15} /> {t('Teams')}
+            </Link>
+          )
         }
       />
 
@@ -218,7 +230,18 @@ const AdminJobs = () => {
             </button>
           ))}
         </div>
-        {tab === 'install' && (data?.teams || []).length > 0 && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {(data?.staff || []).length > 0 && (
+          <select className="select input-sm" style={{ width: 'auto' }} value={worker} onChange={(ev) => setWorker(ev.target.value)} aria-label={t('Worker')}>
+            <option value="">{t('All workers')}</option>
+            {data.staff.map((x) => (
+              <option key={x._id} value={x._id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {tab === 'install' && !ownOnly && (data?.teams || []).length > 0 && (
           <select className="select input-sm" style={{ width: 'auto' }} value={team} onChange={(ev) => setTeam(ev.target.value)} aria-label={t('Team')}>
             <option value="">{t('All teams')}</option>
             {data.teams.map((x) => (
@@ -228,6 +251,7 @@ const AdminJobs = () => {
             ))}
           </select>
         )}
+        </div>
       </div>
 
       {!data ? (

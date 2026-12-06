@@ -16,6 +16,7 @@ const {
   createReview,
 } = require('../controllers/reviewController');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
+const { allow } = require('../middleware/staffGate');
 const { setCacheHeaders, preventCache } = require('../middleware/cacheMiddleware');
 const {
   validateProductCreate,
@@ -27,7 +28,7 @@ const { validateObjectId } = require('../validators/addressValidator');
 
 // Public Product Catalog Routes
 router.get('/', validateProductQueryParams, setCacheHeaders(300), getProducts);
-router.get('/admin/low-stock', protect, authorizeRoles('admin'), preventCache, getLowStockProducts);
+router.get('/admin/low-stock', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, getLowStockProducts);
 
 // Product Review Routes
 router.get('/:productId/reviews', validateObjectId('productId'), getProductReviews);
@@ -38,10 +39,10 @@ router.post('/:productId/reviews', protect, preventCache, validateObjectId('prod
 router.get('/:slug', setCacheHeaders(300), getProductBySlug);
 
 // Admin-Only Product Management Routes
-router.post('/', protect, authorizeRoles('admin'), preventCache, validateProductCreate, createProduct);
-router.patch('/:id', protect, authorizeRoles('admin'), preventCache, validateObjectId('id'), validateProductUpdate, updateProduct);
-router.delete('/:id', protect, authorizeRoles('admin'), preventCache, validateObjectId('id'), deleteProduct);
-router.patch('/:id/status', protect, authorizeRoles('admin'), preventCache, validateObjectId('id'), toggleProductStatus);
-router.patch('/:id/inventory', protect, authorizeRoles('admin'), preventCache, validateObjectId('id'), validateInventoryUpdate, updateInventory);
+router.post('/', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, validateProductCreate, createProduct);
+router.patch('/:id', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, validateObjectId('id'), validateProductUpdate, updateProduct);
+router.delete('/:id', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, validateObjectId('id'), deleteProduct);
+router.patch('/:id/status', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, validateObjectId('id'), toggleProductStatus);
+router.patch('/:id/inventory', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, validateObjectId('id'), validateInventoryUpdate, updateInventory);
 
 module.exports = router;

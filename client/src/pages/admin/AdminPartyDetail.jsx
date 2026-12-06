@@ -9,6 +9,8 @@ import StatementTable from '../../components/billing/StatementTable';
 import { ActivityList, PayLinkModal, PayLinksList, ReceiptButtons } from '../../components/billing/BillingExtras';
 import { BillStatus } from './AdminBills';
 import { Balance } from './AdminParties';
+import { useAuth } from '../../context/AuthContext';
+import { can } from '../../utils/permissions';
 import { getParty, partyStatement, voidBillPayment, downloadStatementPdf, logShare } from '../../services/billingService';
 import { errorMessage, formatDate, formatINR } from '../../utils/format';
 import { fyOf, todayKey, reminderWhatsapp, statementWhatsapp, statementLink, copyText, paidViaText } from '../../utils/billing';
@@ -30,6 +32,8 @@ export const statementRanges = () => {
 const AdminPartyDetail = () => {
   const { id } = useParams();
   const { t } = useT();
+  const { user } = useAuth();
+  const manage = can(user, 'billing.manage');
   const [toast, toastNode] = useToast();
   const [party, setParty] = useState(null);
   const [error, setError] = useState('');
@@ -249,9 +253,11 @@ const AdminPartyDetail = () => {
                   {p.status !== 'VOID' && (
                     <span className="party-list-end">
                       <ReceiptButtons payment={p} party={party} toast={toast} />
-                      <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t('Remove payment')} title={t('Remove payment')} onClick={() => setVoiding(p)}>
-                        <Trash2 size={16} />
-                      </button>
+                      {manage && (
+                        <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t('Remove payment')} title={t('Remove payment')} onClick={() => setVoiding(p)}>
+                          <Trash2 size={16} />
+                        </button>
+                      )}
                     </span>
                   )}
                 </li>

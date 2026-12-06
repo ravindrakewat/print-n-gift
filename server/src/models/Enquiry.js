@@ -128,6 +128,11 @@ const enquirySchema = new mongoose.Schema(
       teamId: { type: String, trim: true, default: '' },
       teamName: { type: String, trim: true, default: '' },
       teamPhone: { type: String, trim: true, default: '' },
+      // Workers given this job (designer, printer, fitters…).
+      assignedStaff: {
+        type: [{ _id: false, staff: { type: mongoose.Schema.Types.ObjectId, ref: 'Staff' }, name: { type: String, trim: true, default: '' } }],
+        default: [],
+      },
       installNote: { type: String, trim: true, default: '', maxlength: 1000 },
       installedAt: { type: Date, default: null },
       // Photos of the finished installation (proof for the customer).

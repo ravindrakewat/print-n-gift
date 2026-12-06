@@ -1,5 +1,7 @@
-const { Enquiry, StoreSettings } = require('../models');
+const mongoose = require('mongoose');
+const { Enquiry, StoreSettings, Staff } = require('../models');
 const ApiError = require('../utils/ApiError');
+const { can } = require('../utils/permissions');
 const { createNotification } = require('./notificationService');
 
 /**
@@ -29,6 +31,29 @@ const findEnquiry = async (enquiryNumber) => {
   return e;
 };
 
+/* ─── Staff: who may see / change which job ───────────── */
+/** A staff login that may only see jobs given to them (fitters, helpers). */
+const ownJobsOnly = (user) => Boolean(user && user.role === 'staff' && !can(user, 'jobs'));
+
+/** Mongo filter for the jobs given to this worker: by name, or to the team they lead. */
+const ownJobFilter = (user) => {
+  const or = [];
+  if (user.staffProfile) or.push({ 'work.assignedStaff.staff': new mongoose.Types.ObjectId(String(user.staffProfile)) });
+  if (user.phone) or.push({ 'work.teamPhone': user.phone });
+  return or.length ? { $or: or } : { _id: null };
+};
+
+const isOwnJob = (e, user) =>
+  Boolean(
+    (user.staffProfile && (e.work?.assignedStaff || []).some((a) => String(a.staff) === String(user.staffProfile))) ||
+      (user.phone && e.work?.teamPhone && e.work.teamPhone === user.phone)
+  );
+
+/** Throws unless this user may open the job. */
+const assertJobAccess = (e, user) => {
+  if (ownJobsOnly(user) && !isOwnJob(e, user)) throw new ApiError(403, 'This job is not given to you.');
+};
+
 /** A YYYY-MM-DD (or ISO) date → Date at noon IST, so the day never shifts between time zones. */
 const parseDay = (value, label, errors) => {
   if (value === null || value === '') return null;
@@ -52,6 +77,15 @@ const notifyCustomer = (e, title, message) =>
  */
 const updateWork = async (enquiryNumber, body = {}, admin) => {
   const e = await findEnquiry(enquiryNumber);
+  assertJobAccess(e, admin);
+  if (ownJobsOnly(admin)) {
+    // Fitters / helpers update progress on their own jobs: stage, installation status and note.
+    const ins = body.install && typeof body.install === 'object' ? body.install : {};
+    body = { stage: body.stage, install: { status: ins.status, note: ins.note } };
+    if (body.stage === undefined) delete body.stage;
+    if (body.install.status === undefined) delete body.install.status;
+    if (body.install.note === undefined) delete body.install.note;
+  }
   const errors = [];
   const byName = byNameOf(admin);
   const timeline = [];
@@ -170,17 +204,32 @@ const updateWork = async (enquiryNumber, body = {}, admin) => {
     }
   }
 
+  // Workers given the job.
+  if (body.staffIds !== undefined) {
+    const ids = (Array.isArray(body.staffIds) ? body.staffIds : []).filter((x) => mongoose.isValidObjectId(x)).slice(0, 30);
+    const found = ids.length ? await Staff.find({ _id: { $in: ids } }).select('name isActive').lean() : [];
+    const before = (e.work.assignedStaff || []).map((a) => String(a.staff)).sort().join(',');
+    const next = ids.map((id) => found.find((s) => String(s._id) === String(id))).filter(Boolean);
+    if (found.length !== new Set(ids.map(String)).size) errors.push('A worker in the list no longer exists. Refresh the page.');
+    else if (next.map((s) => String(s._id)).sort().join(',') !== before) {
+      e.work.assignedStaff = next.map((s) => ({ staff: s._id, name: s.name }));
+      timeline.push({ note: next.length ? `Work given to ${next.map((s) => s.name).join(', ')}` : 'Workers removed from the job', visible: false });
+    }
+  }
+
   if (errors.length) throw new ApiError(400, 'Could not update the job', errors);
 
   timeline.forEach((t) => e.timeline.push({ status: e.status, note: t.note, visibleToCustomer: t.visible, by: 'ADMIN', byName }));
   await e.save();
-  if (timeline.length) notifyCustomer(e, `Order ${e.enquiryNumber}`, timeline.map((t) => t.note).join('. ').slice(0, 500));
+  const shared = timeline.filter((t) => t.visible);
+  if (shared.length) notifyCustomer(e, `Order ${e.enquiryNumber}`, shared.map((t) => t.note).join('. ').slice(0, 500));
   return e;
 };
 
 /** Add a photo of the finished installation (data URI, compressed in the browser). */
-const addPhoto = async (enquiryNumber, body = {}) => {
+const addPhoto = async (enquiryNumber, body = {}, user) => {
   const e = await findEnquiry(enquiryNumber);
+  assertJobAccess(e, user);
   const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(typeof body.data === 'string' ? body.data : '');
   if (!m) throw new ApiError(400, 'Please choose a JPG, PNG or WebP photo.');
   const size = Math.floor((m[2].length * 3) / 4);
@@ -191,8 +240,9 @@ const addPhoto = async (enquiryNumber, body = {}) => {
   return e;
 };
 
-const removePhoto = async (enquiryNumber, photoId) => {
+const removePhoto = async (enquiryNumber, photoId, user) => {
   const e = await findEnquiry(enquiryNumber);
+  assertJobAccess(e, user);
   const before = e.work?.photos?.length || 0;
   e.work.photos = (e.work.photos || []).filter((p) => String(p._id) !== String(photoId));
   if (e.work.photos.length === before) throw new ApiError(404, 'Photo not found');
@@ -204,9 +254,11 @@ const removePhoto = async (enquiryNumber, photoId) => {
  * Open work for the workshop and the teams: everything confirmed or in production, anything
  * with an installation to plan, and installations done in the last 7 days.
  */
-const listJobs = async () => {
+const listJobs = async (user) => {
   const weekAgo = new Date(Date.now() - 7 * 864e5);
+  const own = ownJobsOnly(user);
   const rows = await Enquiry.find({
+    ...(own ? { $and: [ownJobFilter(user)] } : {}),
     status: { $ne: 'CANCELLED' },
     $or: [
       { status: { $in: ['CONFIRMED', 'IN_PRODUCTION'] } },
@@ -216,15 +268,52 @@ const listJobs = async () => {
       { 'work.installStatus': 'DONE', 'work.installedAt': { $gte: weekAgo } },
     ],
   })
-    .select('enquiryNumber name phone status source items.name items.quantity items.customization message requiredBy quotedAmount amountPaid signage work.stage work.stageAt work.siteVisitDate work.installStatus work.installDate work.installTime work.teamId work.teamName work.teamPhone work.installNote work.installedAt createdAt')
+    .select('enquiryNumber name phone status source items.name items.quantity items.customization message requiredBy quotedAmount amountPaid signage work.stage work.stageAt work.siteVisitDate work.installStatus work.installDate work.installTime work.teamId work.teamName work.teamPhone work.assignedStaff work.installNote work.installedAt createdAt')
     .sort({ requiredBy: 1, createdAt: 1 })
     .limit(500)
     .lean();
-  const settings = await StoreSettings.findOne().select('teams').lean();
+  const [settings, staff] = await Promise.all([
+    StoreSettings.findOne().select('teams').lean(),
+    own ? [] : Staff.find({ isActive: true }).select('name staffRole phone').sort({ name: 1 }).lean(),
+  ]);
+  const money = !user || user.role !== 'staff' || can(user, 'enquiries', 'billing');
   return {
-    jobs: rows.map((r) => ({ ...r, balanceDue: r.quotedAmount != null ? Math.max(0, r.quotedAmount - (r.amountPaid || 0)) : null })),
+    jobs: rows.map((r) => {
+      const job = { ...r, balanceDue: r.quotedAmount != null ? Math.max(0, r.quotedAmount - (r.amountPaid || 0)) : null };
+      if (!money) {
+        delete job.quotedAmount;
+        delete job.amountPaid;
+        delete job.balanceDue;
+      }
+      return job;
+    }),
     teams: (settings?.teams || []).filter((t) => t.isActive !== false),
+    staff,
   };
 };
 
-module.exports = { updateWork, addPhoto, removePhoto, listJobs };
+/** Work a worker was given (by name, or through the team they lead), newest first, with sq.ft. */
+const staffJobs = async (staffDoc, query = {}) => {
+  const or = [{ 'work.assignedStaff.staff': staffDoc._id }];
+  if (staffDoc.phone) or.push({ 'work.teamPhone': staffDoc.phone });
+  const filter = { $or: or };
+  const m = /^(\d{4})-(\d{2})$/.exec(String(query.month || ''));
+  if (m) {
+    const from = new Date(`${m[1]}-${m[2]}-01T00:00:00+05:30`);
+    const to = new Date(from);
+    to.setMonth(to.getMonth() + 1);
+    filter.$and = [{ $or: [{ 'work.installedAt': { $gte: from, $lt: to } }, { 'work.installDate': { $gte: from, $lt: to } }, { createdAt: { $gte: from, $lt: to } }] }];
+  }
+  const rows = await Enquiry.find(filter)
+    .select('enquiryNumber name status signage.width signage.height signage.quantity signage.sqft signage.material signage.siteAddress items.name work.stage work.installStatus work.installDate work.installedAt work.teamName work.assignedStaff createdAt')
+    .sort({ createdAt: -1 })
+    .limit(300)
+    .lean();
+  const done = rows.filter((r) => r.work?.installStatus === 'DONE' || r.status === 'COMPLETED' || r.work?.stage === 'READY');
+  return {
+    rows,
+    totals: { jobs: rows.length, done: done.length, sqft: Math.round(done.reduce((a, r) => a + (r.signage?.sqft || 0), 0) * 100) / 100 },
+  };
+};
+
+module.exports = { updateWork, addPhoto, removePhoto, listJobs, staffJobs, ownJobsOnly, assertJobAccess, isOwnJob };

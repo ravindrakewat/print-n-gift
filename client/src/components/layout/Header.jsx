@@ -93,7 +93,7 @@ const AccountMenu = ({ user, onLogout }) => {
           <Link role="menuitem" to="/notifications">
             <Bell size={16} /> {t('Notifications')}
           </Link>
-          {user.role === 'admin' && (
+          {(user.role === 'admin' || user.role === 'staff') && (
             <Link role="menuitem" to="/admin">
               <LayoutDashboard size={16} /> {t('Admin dashboard')}
             </Link>
@@ -184,7 +184,7 @@ const MobileDrawer = ({ open, onClose, user, onLogout }) => {
               <NavLink to="/notifications" onClick={onClose}>
                 <Bell size={18} /> {t('Notifications')}
               </NavLink>
-              {user.role === 'admin' && (
+              {(user.role === 'admin' || user.role === 'staff') && (
                 <NavLink to="/admin" onClick={onClose}>
                   <LayoutDashboard size={18} /> {t('Admin dashboard')}
                 </NavLink>

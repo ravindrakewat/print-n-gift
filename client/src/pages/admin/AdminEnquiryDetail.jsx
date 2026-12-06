@@ -8,6 +8,8 @@ import { WhatsAppIcon } from '../../components/common/WhatsAppButton';
 import EnquiryPayments from '../../components/admin/EnquiryPayments';
 import WorkPanel from '../../components/admin/WorkPanel';
 import { useT } from '../../i18n';
+import { useAuth } from '../../context/AuthContext';
+import { can } from '../../utils/permissions';
 import { hasSignage, sizeText } from '../../utils/jobs';
 import { ErrorState, Field, Skeleton, StatusBadge } from '../../components/ui';
 import { errorMessage, formatDate, formatDateTime, formatINR } from '../../utils/format';
@@ -27,6 +29,8 @@ const NEXT = {
 const AdminEnquiryDetail = () => {
   const { enquiryNumber } = useParams();
   const { t } = useT();
+  const { user } = useAuth();
+  const canBill = can(user, 'billing');
   const [e, setE] = useState(null);
   const [error, setError] = useState('');
   const [toast, toastNode] = useToast();
@@ -56,10 +60,11 @@ const AdminEnquiryDetail = () => {
   // Bills made for this order (billing section).
   const [bills, setBills] = useState([]);
   useEffect(() => {
+    if (!canBill) return;
     listBills({ enquiry: enquiryNumber, limit: 10 })
       .then((r) => setBills(r.data || []))
       .catch(() => setBills([]));
-  }, [enquiryNumber]);
+  }, [enquiryNumber, canBill]);
   const activeBill = bills.find((b) => b.status === 'ISSUED');
 
   const update = async (body, message = 'Enquiry updated') => {
@@ -78,6 +83,8 @@ const AdminEnquiryDetail = () => {
   if (!e) return <Skeleton height={420} radius="var(--radius-md)" />;
 
   const first = e.name.split(' ')[0];
+  // Staff who only handle jobs get the job card: no quote, payments, notes or billing.
+  const full = !e.jobView;
   const quoteText =
     e.quotedAmount != null
       ? `Hi ${first}, here is the quote for your Print-N-Gift enquiry ${e.enquiryNumber}: ${formatINR(e.quotedAmount)}. Please reply to confirm and we'll start production.`
@@ -108,7 +115,7 @@ const AdminEnquiryDetail = () => {
       <PageHeader
         title={e.enquiryNumber}
         description={t('Received {date}', { date: formatDateTime(e.createdAt) })}
-        back={{ to: '/admin/enquiries', label: 'Enquiries' }}
+        back={full ? { to: '/admin/enquiries', label: 'Enquiries' } : { to: '/admin/jobs', label: 'Jobs' }}
         actions={
           <>
             <StatusBadge status={e.status} kind="enquiry" />
@@ -118,7 +125,7 @@ const AdminEnquiryDetail = () => {
             <a className="btn btn-sm" href={`tel:+91${e.phone}`}>
               <Phone size={15} /> {t('Call')}
             </a>
-            {activeBill ? (
+            {!canBill ? null : activeBill ? (
               <Link className="btn btn-sm btn-primary" to={`/admin/bills/${activeBill._id}`}>
                 <Receipt size={15} /> {t('Bill {number}', { number: activeBill.billNumber })}
               </Link>
@@ -127,9 +134,11 @@ const AdminEnquiryDetail = () => {
                 <Receipt size={15} /> {t('Make bill')}
               </Link>
             )}
-            <Link className="btn btn-sm" to={`/admin/receipt/${e.enquiryNumber}`}>
-              <Printer size={15} /> {t('Receipt')}
-            </Link>
+            {full && (
+              <Link className="btn btn-sm" to={`/admin/receipt/${e.enquiryNumber}`}>
+                <Printer size={15} /> {t('Receipt')}
+              </Link>
+            )}
             {e.email && (
               <a className="btn btn-sm" href={`mailto:${e.email}?subject=${encodeURIComponent(`Your Print-N-Gift enquiry ${e.enquiryNumber}`)}`}>
                 <Mail size={15} /> Email
@@ -280,6 +289,7 @@ const AdminEnquiryDetail = () => {
         </div>
 
         <div>
+          {full && (
           <Panel title="Update">
             {next && (
               <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => update({ status: next[0] }, t('Moved to “{status}”', { status: t(ENQUIRY_STATUS[next[0]][0]) }))} style={{ marginBottom: 'var(--space-4)' }}>
@@ -310,8 +320,9 @@ const AdminEnquiryDetail = () => {
               </button>
             </form>
           </Panel>
+          )}
 
-          <EnquiryPayments enquiry={e} onChange={hydrate} toast={toast} />
+          {full && <EnquiryPayments enquiry={e} onChange={hydrate} toast={toast} />}
 
           <Panel title="Customer">
             <div className="stack text-sm">
@@ -355,6 +366,7 @@ const AdminEnquiryDetail = () => {
             </div>
           </Panel>
 
+          {full && (
           <Panel title="Internal notes">
             <div className="stack">
               <textarea className="textarea" rows={4} maxLength={5000} value={notes} onChange={(ev) => setNotes(ev.target.value)} placeholder={t('Private notes for your team (never shown to the customer)')} aria-label={t('Internal notes')} />
@@ -363,6 +375,7 @@ const AdminEnquiryDetail = () => {
               </button>
             </div>
           </Panel>
+          )}
         </div>
       </div>
     </>
