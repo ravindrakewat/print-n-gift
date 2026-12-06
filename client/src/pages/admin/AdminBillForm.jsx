@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Plus, Trash2, Search, UserPlus, X, Copy, Info } from 'lucide-react';
+import { Plus, Trash2, Search, UserPlus, X, Copy, Info, History } from 'lucide-react';
 import { PageHeader, Panel, useToast } from '../../components/admin/AdminUI';
 import { Field, ErrorState, Skeleton } from '../../components/ui';
 import { PartyFields, emptyParty } from '../../components/billing/BillingModals';
@@ -8,6 +8,7 @@ import adminService from '../../services/adminService';
 import { createBill, updateBill, getBill, getParty, searchParties, searchBillProducts, draftFromEnquiry } from '../../services/billingService';
 import { errorMessage } from '../../utils/format';
 import { money as formatINR, computeBill, lineQuantity, LINE_TYPES, DEFAULT_UNIT, GST_RATES, PAY_METHODS, todayKey, dayKeyOf, stateCodeOf, r2 } from '../../utils/billing';
+import { readDraft, writeDraft, clearDraft, savedAgo } from '../../utils/drafts';
 import { useT } from '../../i18n';
 
 let keySeq = 0;
@@ -293,6 +294,14 @@ const AdminBillForm = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showMore, setShowMore] = useState(false);
+  // Unsaved work is kept in this browser (power cut, closed tab, phone restart).
+  const draftKey = editing ? `bill-edit:${id}` : 'bill-new';
+  const [loaded, setLoaded] = useState(false);
+  const [pendingDraft, setPendingDraft] = useState(null);
+  const [draftSavedAt, setDraftSavedAt] = useState(null);
+  const baselineRef = useRef('');
+  const latestRef = useRef(null);
+  const doneRef = useRef(false);
 
   const sellerGstin = settings?.gstin || '';
   const defaultRate = settings?.billing?.defaultGstRate ?? 18;
@@ -316,6 +325,7 @@ const AdminBillForm = () => {
           setLines(b.items.map(fromSaved));
           setNotes(b.notes || '');
           setTerms(b.terms || '');
+          setLoaded(true);
           return;
         }
         setGst(Boolean(s.gstin));
@@ -332,6 +342,7 @@ const AdminBillForm = () => {
           if (pid) setParty((await getParty(pid)).data);
           setLines([newLine(params.get('type') === 'sqft' ? 'SQFT' : 'PRODUCT', rate)]);
         }
+        setLoaded(true);
       } catch (err) {
         setLoadError(errorMessage(err, err.message || 'Could not open the bill form.'));
       }
@@ -347,6 +358,93 @@ const AdminBillForm = () => {
   useEffect(() => {
     if (payNow.full) setPayNow((p) => ({ ...p, amount: totals.grandTotal ? String(totals.grandTotal) : '' }));
   }, [totals.grandTotal, payNow.full]);
+
+  /* ─── Draft: autosave, restore, warn before leaving ─── */
+  const snapshot = () => ({
+    party: party ? { _id: party._id, name: party.name, firmName: party.firmName, phone: party.phone, gstin: party.gstin, state: party.state, stateCode: party.stateCode, balance: party.balance } : null,
+    newParty,
+    gst,
+    priceMode,
+    billDate,
+    dueDate,
+    lines: lines.map(({ key, ...l }) => l), // eslint-disable-line no-unused-vars
+    notes,
+    terms,
+    payNow: payNow.full ? { ...payNow, amount: '' } : payNow, // the full amount follows the total
+    enquiry,
+    showMore,
+  });
+  const snapText = loaded ? JSON.stringify(snapshot()) : '';
+  const dirty = loaded && snapText !== baselineRef.current;
+
+  // Right after the form loads: remember its starting point and look for a saved draft.
+  useEffect(() => {
+    if (!loaded) return;
+    baselineRef.current = JSON.stringify(snapshot());
+    const d = readDraft(draftKey);
+    if (d?.form && JSON.stringify(d.form) !== baselineRef.current) setPendingDraft(d);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Save a moment after each change (paused while the "restore?" question is open).
+  useEffect(() => {
+    if (!loaded || pendingDraft || doneRef.current) return undefined;
+    const save = () => {
+      if (doneRef.current) return;
+      if (snapText === baselineRef.current) {
+        clearDraft(draftKey);
+        setDraftSavedAt(null);
+        return;
+      }
+      const name = party ? party.firmName || party.name : newParty?.firmName || newParty?.name || '';
+      setDraftSavedAt(writeDraft(draftKey, { form: JSON.parse(snapText), label: { name, lines: lines.length, total: totals.grandTotal }, billUpdatedAt: bill?.updatedAt || null }));
+    };
+    latestRef.current = save;
+    const timer = setTimeout(save, 700);
+    return () => clearTimeout(timer);
+  }, [snapText, loaded, pendingDraft]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Phone locked / app switched / tab closed: save straight away; ask before closing.
+  useEffect(() => {
+    const flush = () => latestRef.current?.();
+    const onHide = () => document.visibilityState === 'hidden' && flush();
+    const onUnload = (e) => {
+      flush();
+      if (dirty && !doneRef.current) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, [dirty]);
+
+  const restoreDraft = () => {
+    const f = pendingDraft.form;
+    setParty(f.party);
+    setNewParty(f.newParty);
+    if (!editing) setGst(Boolean(f.gst));
+    setPriceMode(f.priceMode || 'EXCLUSIVE');
+    setBillDate(f.billDate || todayKey());
+    setDueDate(f.dueDate || '');
+    setLines((f.lines?.length ? f.lines : [newLine('PRODUCT', defaultRate)]).map((l) => ({ ...newLine(l.type), ...l, key: `l${(keySeq += 1)}` })));
+    setNotes(f.notes || '');
+    setTerms(f.terms ?? '');
+    if (f.payNow) setPayNow(f.payNow);
+    if (!editing) setEnquiry(f.enquiry || null);
+    setShowMore(Boolean(f.showMore));
+    setPendingDraft(null);
+    toast('Unsaved bill restored');
+  };
+  const discardDraft = () => {
+    clearDraft(draftKey);
+    setPendingDraft(null);
+  };
 
   if (loadError) return <ErrorState message={loadError} onRetry={() => window.location.reload()} />;
   if (!settings || !lines.length) return <Skeleton height={480} radius="var(--radius-md)" />;
@@ -391,6 +489,8 @@ const AdminBillForm = () => {
     setBusy(true);
     try {
       const res = editing ? await updateBill(id, body) : await createBill(body);
+      doneRef.current = true;
+      clearDraft(draftKey);
       navigate(`/admin/bills/${res.data._id}${editing ? '' : '?created=1'}`);
     } catch (err) {
       setError(errorMessage(err));
@@ -408,6 +508,35 @@ const AdminBillForm = () => {
         title={editing ? `Edit ${bill?.billNumber || 'bill'}` : 'New bill'}
         back={editing ? { to: `/admin/bills/${id}`, label: 'Back to bill' } : { to: '/admin/bills', label: 'Bills' }}
       />
+      {pendingDraft && (
+        <div className="bill-note is-warning draft-note" role="alert">
+          <History size={18} aria-hidden="true" />
+          <div>
+            <strong>{editing ? t('Unsaved changes to this bill were found') : t('An unsaved bill was found')}</strong>
+            <span>
+              {[pendingDraft.label?.name, pendingDraft.label?.lines ? (pendingDraft.label.lines === 1 ? t('1 line') : t('{count} lines', { count: pendingDraft.label.lines })) : '', pendingDraft.label?.total ? formatINR(pendingDraft.label.total) : '', pendingDraft.form?.enquiry?.enquiryNumber, t('saved {when}', { when: savedAgo(pendingDraft.savedAt, t) })]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+            {editing && pendingDraft.billUpdatedAt && bill?.updatedAt && pendingDraft.billUpdatedAt !== bill.updatedAt && (
+              <span className="text-danger">{t('This bill was changed after the draft was saved. Check before saving.')}</span>
+            )}
+            <div className="draft-note-actions">
+              <button type="button" className="btn btn-primary btn-sm" onClick={restoreDraft}>
+                {t('Restore it')}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={discardDraft}>
+                {t('Discard')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {draftSavedAt && !pendingDraft && (
+        <p className="draft-saved text-xs muted" aria-live="polite">
+          {t('Draft saved on this device · {time}', { time: new Date(draftSavedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) })}
+        </p>
+      )}
       <datalist id="bill-units">
         {['pcs', 'sq.ft', 'job', 'set', 'box', 'kg', 'm', 'ft', 'hrs', 'days'].map((u) => (
           <option key={u} value={u} />

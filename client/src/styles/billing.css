@@ -255,3 +255,5 @@
   .receipt-table td[data-label]::before { content: attr(data-label) ': '; color: var(--color-text-muted, #5b6070); font-size: var(--text-xs); }
   .receipt-table td:empty { display: none; }
 }
+.draft-note-actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); flex-wrap: wrap; }
+.draft-saved { margin: calc(-1 * var(--space-2)) 0 var(--space-3); }

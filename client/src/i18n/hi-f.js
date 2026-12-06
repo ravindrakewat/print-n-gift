@@ -122,6 +122,22 @@ const f = {
   'Search payments': 'पेमेंट खोजें',
   'No payments found': 'कोई पेमेंट नहीं मिला',
   'All methods': 'सभी तरीके',
+
+  // Drafts (unsaved work)
+  'An unsaved bill was found': 'एक अधूरा (बिना सेव) बिल मिला',
+  'Unsaved changes to this bill were found': 'इस बिल के बिना सेव बदलाव मिले',
+  'saved {when}': '{when} सेव हुआ',
+  'just now': 'अभी',
+  '{count} min ago': '{count} मिनट पहले',
+  '{count} hours ago': '{count} घंटे पहले',
+  '{count} lines': '{count} लाइनें',
+  '1 line': '1 लाइन',
+  'This bill was changed after the draft was saved. Check before saving.': 'ड्राफ्ट के बाद यह बिल बदला गया था। सेव करने से पहले जाँच लें।',
+  'Restore it': 'वापस लाएँ',
+  Discard: 'हटाएँ',
+  'Unsaved bill restored': 'अधूरा बिल वापस आ गया',
+  'Draft saved on this device · {time}': 'ड्राफ्ट इस डिवाइस पर सेव · {time}',
+  'Your unsaved entry was restored.': 'आपकी अधूरी एंट्री वापस आ गई।',
 };
 
 export default f;
