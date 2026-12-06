@@ -20,6 +20,8 @@ const Party = require('./Party');
 const Bill = require('./Bill');
 const BillPayment = require('./BillPayment');
 const Counter = require('./Counter');
+const BillActivity = require('./BillActivity');
+const BillPayLink = require('./BillPayLink');
 
 module.exports = {
   User,
@@ -44,5 +46,7 @@ module.exports = {
   Bill,
   BillPayment,
   Counter,
+  BillActivity,
+  BillPayLink,
 };
 

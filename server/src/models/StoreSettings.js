@@ -89,6 +89,8 @@ const storeSettingsSchema = new mongoose.Schema(
       taxPrefix: { type: String, trim: true, uppercase: true, default: 'PNG' },
       billPrefix: { type: String, trim: true, uppercase: true, default: 'PNGB' },
       defaultGstRate: { type: Number, min: 0, max: 28, default: 18 },
+      // Show "Pay online" (Razorpay) on shared bills and statements.
+      onlinePay: { type: Boolean, default: true },
       terms: {
         type: String,
         trim: true,

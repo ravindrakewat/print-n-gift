@@ -978,6 +978,7 @@ const updateAdminSettings = async (req, res, next) => {
           billPrefix: prefix(b.billPrefix, 'PNGB'),
           defaultGstRate: [0, 5, 12, 18, 28].includes(rate) ? rate : 18,
           terms: str(b.terms, 1500),
+          onlinePay: b.onlinePay !== false,
         };
       }
       // Store only digits for WhatsApp; add India's code to a bare 10-digit mobile number.

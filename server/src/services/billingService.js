@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
-const { Party, Bill, BillPayment, Counter, StoreSettings, Enquiry, Product } = require('../models');
+const { Party, Bill, BillPayment, BillPayLink, Counter, StoreSettings, Enquiry, Product } = require('../models');
+const { logActivity, logView } = require('./billingActivity');
 const { PAYMENT_METHODS } = require('../models/BillPayment');
 const { LINE_TYPES } = require('../models/Bill');
 const ApiError = require('../utils/ApiError');
@@ -174,13 +175,25 @@ const createParty = async (body, admin) => {
     const same = await Party.findOne({ phone: data.phone, name: new RegExp(`^${searchTerm(data.name)}$`, 'i'), isActive: true });
     if (same) throw new ApiError(409, 'A customer with this name and mobile number already exists.', [], { partyId: String(same._id) });
   }
-  return Party.create({ ...data, shareToken: newToken(), notes: data.notes || '' });
+  const party = await Party.create({ ...data, shareToken: newToken(), notes: data.notes || '' });
+  await logActivity({ party: party._id, type: 'PARTY_CREATED', message: `Customer account opened: ${party.firmName || party.name}`, meta: { name: party.firmName || party.name, openingBalance: party.openingBalance || 0 }, actor: admin });
+  return party;
 };
 
-const updateParty = async (id, body) => {
+const PARTY_FIELD_LABEL = { name: 'Name', firmName: 'Firm', phone: 'Mobile', email: 'Email', gstin: 'GSTIN', addressLine1: 'Address', addressLine2: 'Address', city: 'City', state: 'State', pincode: 'Pincode', openingBalance: 'Opening balance', openingBalanceDate: 'Opening balance date', notes: 'Notes' };
+const plain = (v) => (v instanceof Date ? dayKey(v) : v === null || v === undefined ? '' : String(v));
+
+const updateParty = async (id, body, admin) => {
   const party = await findParty(id);
-  Object.assign(party, parsePartyInput(body, { partial: true }));
+  const data = parsePartyInput(body, { partial: true });
+  const changes = Object.keys(data)
+    .filter((k) => PARTY_FIELD_LABEL[k] && plain(party[k]) !== plain(data[k]))
+    .map((k) => ({ field: PARTY_FIELD_LABEL[k], from: plain(party[k]).slice(0, 80), to: plain(data[k]).slice(0, 80) }));
+  Object.assign(party, data);
   await party.save();
+  if (changes.length) {
+    await logActivity({ party: party._id, type: 'PARTY_UPDATED', message: `Customer details changed: ${changes.map((c) => c.field).join(', ')}`, meta: { changes }, actor: admin });
+  }
   await reconcileParty(party._id);
   return party;
 };
@@ -247,10 +260,11 @@ const getParty = async (id) => {
   const party = await findParty(id);
   const totals = await totalsByParty([party._id]);
   const [bills, payments] = await Promise.all([
-    Bill.find({ party: party._id }).select('billNumber billDate grandTotal amountPaid balance paymentStatus status gst enquiryNumber').sort({ billDate: -1, createdAt: -1 }).limit(200).lean(),
+    Bill.find({ party: party._id }).select('billNumber billDate grandTotal amountPaid balance paymentStatus status gst enquiryNumber dueDate').sort({ billDate: -1, createdAt: -1 }).limit(200).lean(),
     BillPayment.find({ party: party._id }).select('-__v').sort({ date: -1, createdAt: -1 }).limit(200).lean(),
   ]);
-  return { ...withBalance(party, totals), bills, payments };
+  const payLinks = await BillPayLink.find({ party: party._id }).select('-__v').sort({ createdAt: -1 }).limit(30).lean();
+  return { ...withBalance(party, totals), bills, payments, payLinks };
 };
 
 /* ─── Bill lines and totals ─────────────────────────────── */
@@ -410,6 +424,28 @@ const reconcileParty = async (partyId) => {
   await Bill.updateMany({ party: partyId, status: 'CANCELLED', $or: [{ balance: { $ne: 0 } }, { amountPaid: { $ne: 0 } }] }, { $set: { balance: 0, amountPaid: 0 } });
 };
 
+/* ─── Payment records (each gets a receipt number) ──────── */
+
+/** Save a payment with the next receipt number (RCPT/26-27/0001) and a receipt link. */
+const createPaymentRecord = async (data) => {
+  const fy = financialYear(data.date || new Date());
+  const seq = await Counter.next(`receipt:${fy}`);
+  return BillPayment.create({ ...data, receiptNumber: `RCPT/${fy}/${String(seq).padStart(4, '0')}`, receiptToken: newToken() });
+};
+
+/** Older payments saved before receipts existed get a number the first time it is needed. */
+const ensureReceipt = async (payment) => {
+  if (payment.receiptNumber && payment.receiptToken) return payment;
+  const fy = financialYear(payment.date || payment.createdAt || new Date());
+  const seq = await Counter.next(`receipt:${fy}`);
+  const set = { receiptNumber: payment.receiptNumber || `RCPT/${fy}/${String(seq).padStart(4, '0')}`, receiptToken: payment.receiptToken || newToken() };
+  await BillPayment.updateOne({ _id: payment._id }, { $set: set });
+  return { ...(payment.toObject ? payment.toObject() : payment), ...set };
+};
+
+const METHOD_TEXT = { CASH: 'Cash', UPI: 'UPI', BANK: 'Bank transfer', CHEQUE: 'Cheque', CARD: 'Card', RAZORPAY: 'Online (Razorpay)', OTHER: 'Other' };
+const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
 /* ─── Bills ─────────────────────────────────────────────── */
 
 const findBill = async (id) => {
@@ -517,8 +553,10 @@ const createBill = async (body = {}, admin) => {
     createdBy: adminName(admin),
   });
 
+  await logActivity({ party: party._id, bill: bill._id, type: 'BILL_CREATED', message: `Bill ${billNumber} made for ${inr(bill.grandTotal)}`, meta: { billNumber, total: bill.grandTotal, gst: bill.gst, enquiryNumber: bill.enquiryNumber }, actor: admin });
   if (payNow) {
-    await BillPayment.create({ party: party._id, bill: bill._id, date: data.billDate, ...payNow, note: 'Paid at billing', createdBy: adminName(admin) });
+    const p = await createPaymentRecord({ party: party._id, bill: bill._id, date: data.billDate, ...payNow, note: 'Paid at billing', createdBy: adminName(admin) });
+    await logActivity({ party: party._id, bill: bill._id, payment: p._id, type: 'PAYMENT_RECORDED', message: `${inr(p.amount)} received by ${METHOD_TEXT[p.method]} at billing (${p.receiptNumber})`, meta: { amount: p.amount, method: p.method, reference: p.reference, receiptNumber: p.receiptNumber, billNumber }, actor: admin });
   }
   if (enquiry) await importEnquiryPayments(enquiry, bill);
   await reconcileParty(party._id);
@@ -542,8 +580,17 @@ const updateBill = async (id, body = {}, admin) => {
   const data = await prepareBill(body, { settings, party, existing: bill });
   // Keep the seller details the bill was issued with.
   delete data.seller;
+  const before = { total: bill.grandTotal, date: dayKey(bill.billDate), due: bill.dueDate ? dayKey(bill.dueDate) : '', lines: bill.items.length, party: bill.partySnapshot?.firmName || bill.partySnapshot?.name || '', notes: bill.notes || '' };
+  const itemsBefore = JSON.stringify(bill.items.map((l) => [l.description, l.quantity, l.rate, l.discount, l.gstRate]));
   Object.assign(bill, data, { party: party._id, updatedBy: adminName(admin) });
   await bill.save();
+  const after = { total: bill.grandTotal, date: dayKey(bill.billDate), due: bill.dueDate ? dayKey(bill.dueDate) : '', lines: bill.items.length, party: bill.partySnapshot?.firmName || bill.partySnapshot?.name || '', notes: bill.notes || '' };
+  const LABEL = { total: 'Total', date: 'Bill date', due: 'Due date', lines: 'Lines', party: 'Customer', notes: 'Notes' };
+  const changes = Object.keys(LABEL)
+    .filter((k) => String(before[k]) !== String(after[k]))
+    .map((k) => ({ field: LABEL[k], from: String(before[k]).slice(0, 80), to: String(after[k]).slice(0, 80) }));
+  if (itemsBefore !== JSON.stringify(bill.items.map((l) => [l.description, l.quantity, l.rate, l.discount, l.gstRate])) && !changes.some((c) => c.field === 'Lines')) changes.push({ field: 'Items', from: '', to: '' });
+  await logActivity({ party: party._id, bill: bill._id, type: 'BILL_UPDATED', message: `Bill ${bill.billNumber} edited${changes.length ? `: ${changes.map((c) => (c.from || c.to ? `${c.field} ${c.from} → ${c.to}` : c.field)).join(', ')}` : ''}`, meta: { billNumber: bill.billNumber, changes }, actor: admin });
   await reconcileParty(party._id);
   if (String(party._id) !== oldParty) await reconcileParty(oldParty);
   return getBill(bill._id);
@@ -558,6 +605,7 @@ const cancelBill = async (id, body = {}, admin) => {
   bill.updatedBy = adminName(admin);
   await bill.save();
   await reconcileParty(bill.party);
+  await logActivity({ party: bill.party, bill: bill._id, type: 'BILL_CANCELLED', message: `Bill ${bill.billNumber} cancelled${bill.cancelReason ? `: ${bill.cancelReason}` : ''}`, meta: { billNumber: bill.billNumber, total: bill.grandTotal, reason: bill.cancelReason }, actor: admin });
   return getBill(bill._id);
 };
 
@@ -565,9 +613,13 @@ const cancelBill = async (id, body = {}, admin) => {
 const getBill = async (id) => {
   const bill = isId(String(id)) ? await Bill.findById(id).lean() : null;
   if (!bill) throw new ApiError(404, 'Bill not found.');
-  const payments = await BillPayment.find({ status: 'ACTIVE', 'allocations.bill': bill._id }).select('date method amount reference note allocations bill').sort({ date: 1 }).lean();
+  const [payments, payLinks] = await Promise.all([
+    BillPayment.find({ status: 'ACTIVE', 'allocations.bill': bill._id }).select('date method amount reference note allocations bill receiptNumber receiptToken gateway').sort({ date: 1 }).lean(),
+    BillPayLink.find({ bill: bill._id }).select('-__v').sort({ createdAt: -1 }).limit(20).lean(),
+  ]);
   return {
     ...bill,
+    payLinks,
     payments: payments.map((p) => ({
       _id: p._id,
       date: p.date,
@@ -575,6 +627,9 @@ const getBill = async (id) => {
       reference: p.reference,
       note: p.note,
       amount: p.amount,
+      receiptNumber: p.receiptNumber || '',
+      receiptToken: p.receiptToken || '',
+      gateway: p.gateway ? { method: p.gateway.method, vpa: p.gateway.vpa, bank: p.gateway.bank, wallet: p.gateway.wallet, cardNetwork: p.gateway.cardNetwork, cardLast4: p.gateway.cardLast4 } : null,
       appliedHere: r2(p.allocations.filter((a) => String(a.bill) === String(bill._id)).reduce((s, a) => s + a.amount, 0)),
     })),
   };
@@ -595,6 +650,7 @@ const billFilter = (query = {}) => {
   if (query.status === 'CANCELLED') filter.status = 'CANCELLED';
   else if (['UNPAID', 'PARTIAL', 'PAID'].includes(query.status)) Object.assign(filter, { status: 'ISSUED', paymentStatus: query.status });
   else if (query.status === 'DUE') Object.assign(filter, { status: 'ISSUED', paymentStatus: { $in: ['UNPAID', 'PARTIAL'] } });
+  else if (query.status === 'OVERDUE') Object.assign(filter, { status: 'ISSUED', paymentStatus: { $in: ['UNPAID', 'PARTIAL'] }, dueDate: { $ne: null, $lt: startOfToday() } });
   if (query.gst === 'yes') filter.gst = true;
   if (query.gst === 'no') filter.gst = false;
   if (isId(String(query.party || ''))) filter.party = new mongoose.Types.ObjectId(query.party);
@@ -609,7 +665,7 @@ const listBills = async (query = {}) => {
   const { page, limit, skip } = parsePagination(query, { defaultLimit: 20, maxLimit: 100 });
   const issued = { ...filter, status: filter.status === 'CANCELLED' ? '__none__' : 'ISSUED' };
   const [bills, total, sums, gstSummary] = await Promise.all([
-    Bill.find(filter).select('billNumber billDate partySnapshot.name partySnapshot.firmName partySnapshot.phone party grandTotal amountPaid balance paymentStatus status gst enquiryNumber').sort({ billDate: -1, createdAt: -1 }).skip(skip).limit(limit).lean(),
+    Bill.find(filter).select('billNumber billDate partySnapshot.name partySnapshot.firmName partySnapshot.phone party grandTotal amountPaid balance paymentStatus status gst enquiryNumber dueDate').sort({ billDate: -1, createdAt: -1 }).skip(skip).limit(limit).lean(),
     Bill.countDocuments(filter),
     Bill.aggregate([{ $match: issued }, { $group: { _id: null, count: { $sum: 1 }, billed: { $sum: '$grandTotal' }, paid: { $sum: '$amountPaid' }, due: { $sum: '$balance' }, tax: { $sum: '$totalTax' } } }]),
     Bill.aggregate([
@@ -634,12 +690,13 @@ const summary = async () => {
   const { y, m } = istParts(today);
   const monthStart = parseDay(`${y}-${String(m + 1).padStart(2, '0')}-01`);
   const fy = fyRange(today);
-  const [month, received, fyBilled, totals, parties] = await Promise.all([
+  const [month, received, fyBilled, totals, parties, overdue] = await Promise.all([
     Bill.aggregate([{ $match: { status: 'ISSUED', billDate: { $gte: monthStart } } }, { $group: { _id: null, billed: { $sum: '$grandTotal' }, count: { $sum: 1 } } }]),
     BillPayment.aggregate([{ $match: { status: 'ACTIVE', date: { $gte: monthStart } } }, { $group: { _id: null, amount: { $sum: '$amount' } } }]),
     Bill.aggregate([{ $match: { status: 'ISSUED', billDate: { $gte: fy.from, $lte: fy.to } } }, { $group: { _id: null, billed: { $sum: '$grandTotal' } } }]),
     totalsByParty(),
     Party.find({ isActive: true }).select('openingBalance').lean(),
+    Bill.aggregate([{ $match: { status: 'ISSUED', paymentStatus: { $in: ['UNPAID', 'PARTIAL'] }, dueDate: { $ne: null, $lt: today } } }, { $group: { _id: null, amount: { $sum: '$balance' }, count: { $sum: 1 } } }]),
   ]);
   let receivable = 0;
   let withDues = 0;
@@ -658,6 +715,8 @@ const summary = async () => {
     yearBilled: r2(fyBilled[0]?.billed || 0),
     receivable: r2(receivable),
     partiesWithDues: withDues,
+    overdueAmount: r2(overdue[0]?.amount || 0),
+    overdueBills: overdue[0]?.count || 0,
     financialYear: financialYear(today),
   };
 };
@@ -676,7 +735,7 @@ const recordPayment = async (body = {}, admin) => {
   const date = body.date ? parseDay(body.date) : startOfToday();
   if (!date) throw new ApiError(400, 'Choose a valid payment date.');
   if (date.getTime() > Date.now() + 2 * DAY) throw new ApiError(400, 'The payment date cannot be in the future.');
-  const payment = await BillPayment.create({
+  const payment = await createPaymentRecord({
     party: party._id,
     bill: bill?._id || null,
     date,
@@ -687,17 +746,40 @@ const recordPayment = async (body = {}, admin) => {
     createdBy: adminName(admin),
   });
   await reconcileParty(party._id);
-  return BillPayment.findById(payment._id).lean();
+  const saved = await BillPayment.findById(payment._id).lean();
+  const where = saved.allocations.length ? ` for ${saved.allocations.map((a) => a.billNumber).join(', ')}` : '';
+  await logActivity({
+    party: party._id,
+    bill: bill?._id || saved.allocations[0]?.bill || null,
+    payment: payment._id,
+    type: 'PAYMENT_RECORDED',
+    message: `${inr(amount)} received by ${METHOD_TEXT[body.method]}${saved.reference ? ` (${saved.reference})` : ''}${where} — receipt ${saved.receiptNumber}`,
+    meta: { amount, method: body.method, reference: saved.reference, receiptNumber: saved.receiptNumber, date: dayKey(date), bills: saved.allocations.map((a) => a.billNumber), advance: saved.unallocated },
+    actor: admin,
+  });
+  return saved;
 };
 
-const voidPayment = async (id, body = {}) => {
+const voidPayment = async (id, body = {}, admin) => {
   const payment = isId(String(id)) ? await BillPayment.findById(id) : null;
   if (!payment) throw new ApiError(404, 'Payment not found.');
   if (payment.status === 'VOID') return payment.toObject();
+  const bills = payment.allocations.map((a) => a.billNumber);
   payment.status = 'VOID';
   payment.voidReason = str(body.reason, 300);
+  payment.voidedAt = new Date();
+  payment.voidedBy = adminName(admin);
   await payment.save();
   await reconcileParty(payment.party);
+  await logActivity({
+    party: payment.party,
+    bill: payment.bill || payment.allocations[0]?.bill || null,
+    payment: payment._id,
+    type: 'PAYMENT_VOIDED',
+    message: `Payment of ${inr(payment.amount)} (${payment.receiptNumber || METHOD_TEXT[payment.method]}) removed${payment.voidReason ? `: ${payment.voidReason}` : ''}`,
+    meta: { amount: payment.amount, method: payment.method, receiptNumber: payment.receiptNumber, reason: payment.voidReason, bills },
+    actor: admin,
+  });
   return payment.toObject();
 };
 
@@ -710,8 +792,9 @@ const PURPOSE = { ADVANCE: 'Advance', BALANCE: 'Balance', FULL: 'Full payment', 
 const importEnquiryPayments = async (enquiry, bill) => {
   for (const p of enquiry.payments || []) {
     if (p.status !== 'PAID') continue;
+    if (await BillPayment.exists({ sourceEnquiryPayment: String(p._id) })) continue;
     try {
-      await BillPayment.create({
+      const saved = await createPaymentRecord({
         party: bill.party,
         bill: bill._id,
         date: parseDay(dayKey(p.paidAt || p.updatedAt || new Date())),
@@ -721,6 +804,14 @@ const importEnquiryPayments = async (enquiry, bill) => {
         note: `${PURPOSE[p.purpose] || 'Payment'} for ${enquiry.enquiryNumber}`,
         sourceEnquiryPayment: String(p._id),
         createdBy: p.createdBy || 'System',
+      });
+      await logActivity({
+        party: bill.party,
+        bill: bill._id,
+        payment: saved._id,
+        type: 'PAYMENT_RECORDED',
+        message: `${inr(saved.amount)} from order ${enquiry.enquiryNumber} (${METHOD_TEXT[saved.method]}) added to ${bill.billNumber} — receipt ${saved.receiptNumber}`,
+        meta: { amount: saved.amount, method: saved.method, reference: saved.reference, receiptNumber: saved.receiptNumber, billNumber: bill.billNumber, enquiryNumber: enquiry.enquiryNumber, source: 'ENQUIRY' },
       });
     } catch (err) {
       if (err.code !== 11000) throw err; // already copied
@@ -794,7 +885,7 @@ const statement = async (partyId, query = {}) => {
     Bill.aggregate([{ $match: { party: party._id, status: 'ISSUED', billDate: { $lt: from } } }, { $group: { _id: null, s: { $sum: '$grandTotal' } } }]),
     BillPayment.aggregate([{ $match: { party: party._id, status: 'ACTIVE', date: { $lt: from } } }, { $group: { _id: null, s: { $sum: '$amount' } } }]),
     Bill.find({ party: party._id, status: 'ISSUED', billDate: { $gte: from, $lte: to } }).select('billNumber billDate grandTotal gst createdAt').lean(),
-    BillPayment.find({ party: party._id, status: 'ACTIVE', date: { $gte: from, $lte: to } }).select('date amount method reference note createdAt allocations').lean(),
+    BillPayment.find({ party: party._id, status: 'ACTIVE', date: { $gte: from, $lte: to } }).select('date amount method reference note createdAt allocations receiptNumber receiptToken gateway.method gateway.vpa').lean(),
   ]);
   const opening = r2((party.openingBalance || 0) + (billsBefore[0]?.s || 0) - (paidBefore[0]?.s || 0));
   const entries = [
@@ -806,7 +897,9 @@ const statement = async (partyId, query = {}) => {
       at: p.createdAt,
       ref: p.reference || '',
       method: p.method,
-      description: [`Payment received (${p.method})`, p.allocations?.length ? `for ${p.allocations.map((a) => a.billNumber).join(', ')}` : '', p.note].filter(Boolean).join(' · '),
+      receiptNumber: p.receiptNumber || '',
+      receiptToken: p.receiptToken || '',
+      description: [`Payment received (${METHOD_TEXT[p.method] || p.method})`, p.allocations?.length ? `for ${p.allocations.map((a) => a.billNumber).join(', ')}` : '', p.note].filter(Boolean).join(' · '),
       debit: 0,
       credit: p.amount,
     })),
@@ -840,25 +933,178 @@ const publicPaymentDetails = (settings) => {
 
 const tokenOk = (token) => typeof token === 'string' && /^[\w-]{20,40}$/.test(token);
 
-const getPublicBill = async (token) => {
+/** Online payment (Razorpay) is offered when keys are set and the shop has not turned it off. */
+const onlinePayEnabled = (settings) => Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) && settings.billing?.onlinePay !== false;
+
+const getPublicBill = async (token, { track = false } = {}) => {
   const found = tokenOk(token) ? await Bill.findOne({ shareToken: token }).select('_id').lean() : null;
   if (!found) throw new ApiError(404, 'This bill link is not valid.');
   const bill = await getBill(found._id);
   const settings = await loadSettings();
-  const { createdBy, updatedBy, party, enquiry, __v, ...rest } = bill; // eslint-disable-line no-unused-vars
-  return { ...rest, payments: bill.payments.map(({ date, method, appliedHere }) => ({ date, method, amount: appliedHere })), pay: publicPaymentDetails(settings), storeName: settings.storeName || 'Print-N-Gift' };
+  if (track) await logView({ party: bill.party, bill: bill._id, type: 'BILL_VIEWED', message: `Customer opened bill ${bill.billNumber}`, meta: { billNumber: bill.billNumber } });
+  const { createdBy, updatedBy, party, enquiry, payLinks, __v, ...rest } = bill; // eslint-disable-line no-unused-vars
+  return {
+    ...rest,
+    payments: bill.payments.map(({ date, method, appliedHere, receiptNumber, receiptToken, gateway }) => ({ date, method, amount: appliedHere, receiptNumber, receiptToken, gatewayMethod: gateway?.method || '' })),
+    pay: publicPaymentDetails(settings),
+    onlinePay: onlinePayEnabled(settings) && bill.status === 'ISSUED' && bill.balance >= 1,
+    storeName: settings.storeName || 'Print-N-Gift',
+  };
 };
 
-const getPublicStatement = async (token, query = {}) => {
-  const party = tokenOk(token) ? await Party.findOne({ shareToken: token, isActive: true }).select('_id').lean() : null;
+const getPublicStatement = async (token, query = {}, { track = false } = {}) => {
+  const party = tokenOk(token) ? await Party.findOne({ shareToken: token, isActive: true }).select('_id name firmName').lean() : null;
   if (!party) throw new ApiError(404, 'This statement link is not valid.');
   const settings = await loadSettings();
+  if (track) await logView({ party: party._id, type: 'STATEMENT_VIEWED', message: `Customer opened the account statement`, meta: {} });
   const data = await statement(party._id, query);
   const totals = await totalsByParty([party._id]);
   const full = await Party.findById(party._id).lean();
   const t = totals.get(String(party._id)) || { billed: 0, paid: 0 };
   const { _id, ...p } = data.party; // eslint-disable-line no-unused-vars
-  return { ...data, party: p, currentBalance: r2((full.openingBalance || 0) + t.billed - t.paid), seller: sellerFrom(settings), pay: publicPaymentDetails(settings), storeName: settings.storeName || 'Print-N-Gift' };
+  const currentBalance = r2((full.openingBalance || 0) + t.billed - t.paid);
+  return { ...data, party: p, currentBalance, seller: sellerFrom(settings), pay: publicPaymentDetails(settings), onlinePay: onlinePayEnabled(settings) && currentBalance >= 1, storeName: settings.storeName || 'Print-N-Gift' };
+};
+
+/* ─── Receipts ──────────────────────────────────────────── */
+
+const GATEWAY_METHOD = { upi: 'UPI', card: 'Card', netbanking: 'Net banking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later' };
+
+/** How a payment was made, in words: "Online (Razorpay) · UPI · name@okaxis". */
+const paidVia = (p) => {
+  const g = p.gateway;
+  if (!g) return METHOD_TEXT[p.method] || p.method;
+  const detail = g.vpa || (g.cardLast4 ? `${g.cardNetwork || 'Card'} •••• ${g.cardLast4}` : '') || g.bank || g.wallet || '';
+  return ['Online (Razorpay)', GATEWAY_METHOD[g.method] || g.method, detail].filter(Boolean).join(' · ');
+};
+
+/** Everything shown on a payment receipt. */
+const receiptData = async (paymentDoc, settings) => {
+  const payment = await ensureReceipt(paymentDoc);
+  const party = await Party.findById(payment.party).lean();
+  const totals = await totalsByParty([payment.party]);
+  const t = totals.get(String(payment.party)) || { billed: 0, paid: 0 };
+  const bills = payment.allocations?.length ? await Bill.find({ _id: { $in: payment.allocations.map((a) => a.bill) } }).select('billNumber grandTotal balance shareToken').lean() : [];
+  const billInfo = new Map(bills.map((b) => [String(b._id), b]));
+  return {
+    _id: payment._id,
+    receiptNumber: payment.receiptNumber,
+    receiptToken: payment.receiptToken,
+    date: payment.date,
+    amount: payment.amount,
+    method: payment.method,
+    paidVia: paidVia(payment),
+    reference: payment.reference || '',
+    razorpayPaymentId: payment.gateway?.paymentId || '',
+    note: payment.note || '',
+    status: payment.status,
+    voidReason: payment.voidReason || '',
+    allocations: (payment.allocations || []).map((a) => {
+      const b = billInfo.get(String(a.bill));
+      return { billNumber: a.billNumber, amount: a.amount, billTotal: b?.grandTotal ?? null, billBalance: b?.balance ?? null, billToken: b?.shareToken || '' };
+    }),
+    advance: payment.unallocated || 0,
+    party: { name: party?.name || '', firmName: party?.firmName || '', phone: party?.phone || '', gstin: party?.gstin || '', address: party ? partyAddress(party) : '' },
+    accountBalance: party ? r2((party.openingBalance || 0) + t.billed - t.paid) : 0,
+    seller: sellerFrom(settings),
+    storeName: settings.storeName || 'Print-N-Gift',
+    createdAt: payment.createdAt,
+  };
+};
+
+const getReceipt = async (paymentId) => {
+  const payment = isId(String(paymentId)) ? await BillPayment.findById(paymentId).lean() : null;
+  if (!payment) throw new ApiError(404, 'Payment not found.');
+  return receiptData(payment, await loadSettings());
+};
+
+const getPublicReceipt = async (token, { track = false } = {}) => {
+  const payment = tokenOk(token) ? await BillPayment.findOne({ receiptToken: token }).lean() : null;
+  if (!payment) throw new ApiError(404, 'This receipt link is not valid.');
+  if (track) await logView({ party: payment.party, payment: payment._id, type: 'RECEIPT_VIEWED', message: `Customer opened receipt ${payment.receiptNumber}`, meta: { receiptNumber: payment.receiptNumber } });
+  const data = await receiptData(payment, await loadSettings());
+  const { _id, ...rest } = data; // eslint-disable-line no-unused-vars
+  return rest;
+};
+
+/* ─── Payments register (every payment received) ────────── */
+
+const paymentFilter = (query = {}) => {
+  const filter = {};
+  if (query.status === 'VOID') filter.status = 'VOID';
+  else if (query.status !== 'ALL') filter.status = 'ACTIVE';
+  if (PAYMENT_METHODS.includes(query.method)) filter.method = query.method;
+  if (isId(String(query.party || ''))) filter.party = new mongoose.Types.ObjectId(String(query.party));
+  const { from, to } = rangeFrom(query);
+  if (from || to) filter.date = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) };
+  return filter;
+};
+
+/** Search by receipt no., reference / UTR, Razorpay ID, bill number, or the customer's name / mobile. */
+const paymentSearch = async (term) => {
+  if (!term) return null;
+  const digits = term.replace(/\D/g, '');
+  const partyOr = [{ name: { $regex: term, $options: 'i' } }, { firmName: { $regex: term, $options: 'i' } }];
+  if (digits.length >= 3) partyOr.push({ phone: { $regex: digits } });
+  const parties = await Party.find({ $or: partyOr }).select('_id').limit(200).lean();
+  return [
+    { receiptNumber: { $regex: term, $options: 'i' } },
+    { reference: { $regex: term, $options: 'i' } },
+    { 'gateway.paymentId': { $regex: term, $options: 'i' } },
+    { 'gateway.vpa': { $regex: term, $options: 'i' } },
+    { 'allocations.billNumber': { $regex: term, $options: 'i' } },
+    ...(parties.length ? [{ party: { $in: parties.map((p) => p._id) } }] : []),
+  ];
+};
+
+const listPayments = async (query = {}) => {
+  const filter = paymentFilter(query);
+  const or = await paymentSearch(searchTerm(query.search));
+  if (or) filter.$or = or;
+  const { page, limit, skip } = parsePagination(query, { defaultLimit: 25, maxLimit: 100 });
+  const [rows, total, byMethod] = await Promise.all([
+    BillPayment.find(filter).select('-__v').sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit).populate('party', 'name firmName phone').lean(),
+    BillPayment.countDocuments(filter),
+    BillPayment.aggregate([{ $match: { ...filter, status: filter.status || 'ACTIVE' } }, { $group: { _id: '$method', amount: { $sum: '$amount' }, count: { $sum: 1 }, fee: { $sum: { $ifNull: ['$gateway.fee', 0] } } } }, { $sort: { amount: -1 } }]),
+  ]);
+  const amount = r2(byMethod.reduce((s2, m) => s2 + m.amount, 0));
+  const fees = r2(byMethod.reduce((s2, m) => s2 + m.fee, 0));
+  return {
+    payments: rows.map((p) => ({ ...p, paidVia: paidVia(p) })),
+    pagination: paginationMeta(total, page, limit),
+    totals: { amount, count: byMethod.reduce((s2, m) => s2 + m.count, 0), fees, net: r2(amount - fees), byMethod: byMethod.map((m) => ({ method: m._id, amount: r2(m.amount), count: m.count, fee: r2(m.fee) })) },
+  };
+};
+
+const exportPaymentsCsv = async (query = {}) => {
+  const filter = paymentFilter(query);
+  const or = await paymentSearch(searchTerm(query.search));
+  if (or) filter.$or = or;
+  const rows = await BillPayment.find(filter).sort({ date: 1, createdAt: 1 }).limit(20000).populate('party', 'name firmName phone gstin').lean();
+  const head = ['Date', 'Receipt number', 'Customer', 'Firm', 'Mobile', 'Amount', 'Method', 'Paid via', 'Reference / UTR', 'Razorpay payment ID', 'Razorpay fee', 'Net amount', 'For bills', 'Advance', 'Note', 'Status', 'Removed reason', 'Recorded by', 'Recorded at (IST)'];
+  const ist = (d) => (d ? new Date(new Date(d).getTime() + IST_OFFSET).toISOString().replace('T', ' ').slice(0, 16) : '');
+  const lines = rows.map((p) => [
+    dayKey(p.date),
+    p.receiptNumber || '',
+    p.party?.name,
+    p.party?.firmName,
+    p.party?.phone,
+    p.amount,
+    METHOD_TEXT[p.method] || p.method,
+    paidVia(p),
+    p.reference,
+    p.gateway?.paymentId || '',
+    p.gateway?.fee || 0,
+    r2(p.amount - (p.gateway?.fee || 0)),
+    (p.allocations || []).map((a) => `${a.billNumber} (${a.amount})`).join('; '),
+    p.unallocated || 0,
+    p.note,
+    p.status === 'VOID' ? 'Removed' : 'Received',
+    p.voidReason,
+    p.createdBy,
+    ist(p.createdAt),
+  ]);
+  return '\ufeff' + [head, ...lines].map((r) => r.map(csvCell).join(',')).join('\r\n');
 };
 
 /** upi://pay link for a QR code, or '' when there is nothing to pay or no UPI ID. */
@@ -927,9 +1173,23 @@ module.exports = {
   recordPayment,
   voidPayment,
   onEnquiryPaymentReceived,
+  listPayments,
+  exportPaymentsCsv,
+  getReceipt,
+  createPaymentRecord,
+  findBill,
+  findParty,
+  totalsByParty,
+  METHOD_TEXT,
+  inr,
+  newToken,
+  startOfToday,
   // public
   getPublicBill,
   getPublicStatement,
+  getPublicReceipt,
+  onlinePayEnabled,
+  tokenOk,
   upiLink,
   loadSettings,
   sellerFrom,

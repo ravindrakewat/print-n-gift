@@ -76,6 +76,8 @@ const AdminParties = lazy(() => import('./pages/admin/AdminParties'));
 const AdminPartyDetail = lazy(() => import('./pages/admin/AdminPartyDetail'));
 const BillView = lazy(() => import('./pages/BillView'));
 const StatementView = lazy(() => import('./pages/BillView').then((m) => ({ default: m.StatementView })));
+const ReceiptView = lazy(() => import('./pages/BillView').then((m) => ({ default: m.ReceiptView })));
+const AdminBillPayments = lazy(() => import('./pages/admin/AdminBillPayments'));
 
 function CustomerLayout({ children }) {
   const location = useLocation();
@@ -122,6 +124,7 @@ function AppShell() {
                   {/* Bills and statements shared with customers (no login, no store layout). */}
                   <Route path="/bill/:token" element={<BillView />} />
                   <Route path="/statement/:token" element={<StatementView />} />
+                  <Route path="/receipt/:token" element={<ReceiptView />} />
 
                   {/* Printable receipt: admin only, without the admin layout. */}
                   <Route
@@ -164,6 +167,7 @@ function AppShell() {
                     <Route path="bills/:id/edit" element={<AdminBillForm />} />
                     <Route path="parties" element={<AdminParties />} />
                     <Route path="parties/:id" element={<AdminPartyDetail />} />
+                    <Route path="receipts" element={<AdminBillPayments />} />
                     <Route path="customers" element={<AdminCustomers />} />
                     <Route path="customers/:id" element={<AdminCustomerDetail />} />
                     <Route path="coupons" element={<AdminCoupons />} />

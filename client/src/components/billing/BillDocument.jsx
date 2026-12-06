@@ -240,6 +240,17 @@ const BillDocument = ({ bill, pay = {}, qrUrl = '' }) => {
               <li key={pm._id || i}>
                 <span>
                   {formatDate(pm.date)} · {METHOD_LABEL[pm.method] || pm.method}
+                  {pm.receiptNumber &&
+                    (pm.receiptToken ? (
+                      <>
+                        {' · '}
+                        <a href={`/receipt/${pm.receiptToken}`} target="_blank" rel="noopener noreferrer">
+                          {pm.receiptNumber}
+                        </a>
+                      </>
+                    ) : (
+                      ` · ${pm.receiptNumber}`
+                    ))}
                 </span>
                 <strong>{formatINR(pm.appliedHere ?? pm.amount)}</strong>
               </li>

@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Printer, Download, Link2, Pencil, IndianRupee, Ban, CheckCircle2, Plus } from 'lucide-react';
-import { PageHeader, useToast } from '../../components/admin/AdminUI';
+import { Printer, Download, Link2, Pencil, IndianRupee, Ban, CheckCircle2, Plus, Globe } from 'lucide-react';
+import { PageHeader, Panel, useToast } from '../../components/admin/AdminUI';
+import { ActivityList, PayLinkModal, PayLinksList, ReceiptButtons } from '../../components/billing/BillingExtras';
 import { WhatsAppIcon } from '../../components/common/WhatsAppButton';
 import { ConfirmDialog, ErrorState, Field, Skeleton } from '../../components/ui';
 import BillDocument from '../../components/billing/BillDocument';
 import { PaymentModal } from '../../components/billing/BillingModals';
 import { BillStatus } from './AdminBills';
 import adminService from '../../services/adminService';
-import { getBill, cancelBill, downloadBillPdf, publicBillQrUrl } from '../../services/billingService';
-import { errorMessage, formatINR } from '../../utils/format';
-import { billWhatsapp, billLink, copyText } from '../../utils/billing';
+import { getBill, cancelBill, downloadBillPdf, publicBillQrUrl, logShare } from '../../services/billingService';
+import { errorMessage, formatDate, formatINR } from '../../utils/format';
+import { billWhatsapp, billLink, copyText, paidViaText } from '../../utils/billing';
 import { useT } from '../../i18n';
 
 const AdminBillDetail = () => {
@@ -23,6 +24,8 @@ const AdminBillDetail = () => {
   const [storeName, setStoreName] = useState('Print-N-Gift');
   const [error, setError] = useState('');
   const [payOpen, setPayOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [version, setVersion] = useState(0);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,6 +36,7 @@ const AdminBillDetail = () => {
     try {
       const [b, s] = await Promise.all([getBill(id), adminService.getAdminSettings().catch(() => ({ data: {} }))]);
       setBill(b.data);
+      setVersion((v) => v + 1);
       setPay(s.data?.billing || {});
       setStoreName(s.data?.storeName || 'Print-N-Gift');
     } catch (err) {
@@ -60,10 +64,12 @@ const AdminBillDetail = () => {
     }
     toast((await copyText(link)) ? 'Link copied' : link);
   };
+  const shared = (channel) => logShare({ bill: bill._id, channel }).then(() => setVersion((v) => v + 1));
   const pdf = async () => {
     setBusy(true);
     try {
       await downloadBillPdf(bill);
+      shared('PDF');
     } catch (err) {
       toast(errorMessage(err, 'Could not download the PDF.'), 'error');
     } finally {
@@ -74,6 +80,7 @@ const AdminBillDetail = () => {
     setBusy(true);
     try {
       setBill((await cancelBill(bill._id, reason)).data);
+      setVersion((v) => v + 1);
       setCancelOpen(false);
       toast('Bill cancelled');
     } catch (err) {
@@ -119,21 +126,40 @@ const AdminBillDetail = () => {
 
         <div className="bill-actions">
           {wa ? (
-            <a className="btn btn-whatsapp" href={wa} target="_blank" rel="noopener noreferrer">
+            <a className="btn btn-whatsapp" href={wa} target="_blank" rel="noopener noreferrer" onClick={() => shared('WHATSAPP')}>
               <WhatsAppIcon size={18} /> {t('Send on WhatsApp')}
             </a>
           ) : (
             <span className="text-xs muted">{t('Add a mobile number to the customer to send on WhatsApp.')}</span>
           )}
-          <button type="button" className="btn" onClick={share}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              share();
+              shared('LINK');
+            }}
+          >
             <Link2 size={17} /> {t('Share link')}
           </button>
           <button type="button" className="btn" onClick={pdf} disabled={busy}>
             <Download size={17} /> PDF
           </button>
-          <button type="button" className="btn" onClick={() => window.print()}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              window.print();
+              shared('PRINT');
+            }}
+          >
             <Printer size={17} /> {t('Print')}
           </button>
+          {!cancelled && bill.balance > 0 && (
+            <button type="button" className="btn" onClick={() => setLinkOpen(true)}>
+              <Globe size={17} /> {t('Online payment link')}
+            </button>
+          )}
           {!cancelled && bill.balance > 0 && (
             <button type="button" className="btn btn-primary" onClick={() => setPayOpen(true)}>
               <IndianRupee size={17} /> {t('Record payment')}
@@ -162,6 +188,38 @@ const AdminBillDetail = () => {
         <BillDocument bill={bill} pay={pay} qrUrl={publicBillQrUrl(bill.shareToken, `${bill.balance}`)} />
       </div>
 
+      <div className="admin-grid-2 no-print bill-records">
+        <Panel title="Payments & receipts" padded={false}>
+          {bill.payments.length === 0 ? (
+            <p className="muted text-sm" style={{ padding: 'var(--space-5)' }}>
+              {t('No payments yet.')}
+            </p>
+          ) : (
+            <ul className="party-list">
+              {bill.payments.map((p) => (
+                <li key={p._id}>
+                  <div>
+                    <strong>
+                      {formatINR(p.appliedHere)}
+                      {p.appliedHere !== p.amount && <span className="text-xs muted"> {t('of {amount}', { amount: formatINR(p.amount) })}</span>}
+                    </strong>
+                    <span className="text-xs muted">
+                      {[formatDate(p.date), t(paidViaText(p)), p.reference].filter(Boolean).join(' · ')}
+                    </span>
+                    {p.receiptNumber && <span className="text-xs muted">{t('Receipt {number}', { number: p.receiptNumber })}</span>}
+                  </div>
+                  <ReceiptButtons payment={p} party={{ name: bill.partySnapshot?.name, phone: bill.partySnapshot?.phone }} storeName={storeName} toast={toast} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <PayLinksList links={bill.payLinks || []} bill={bill} phone={bill.partySnapshot?.phone} name={bill.partySnapshot?.name} storeName={storeName} onChange={load} toast={toast} />
+        </Panel>
+        <Panel title="History">
+          <ActivityList bill={bill._id} version={version} />
+        </Panel>
+      </div>
+
       <PaymentModal
         open={payOpen}
         bill={bill}
@@ -172,6 +230,7 @@ const AdminBillDetail = () => {
           await load();
         }}
       />
+      <PayLinkModal open={linkOpen} bill={bill} storeName={storeName} onClose={() => setLinkOpen(false)} onDone={load} />
       <ConfirmDialog
         open={cancelOpen}
         title="Cancel this bill?"

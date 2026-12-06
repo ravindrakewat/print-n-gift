@@ -253,4 +253,219 @@ const generateBillPdf = async (bill, { pay = {}, upiLink = '' } = {}) => {
   });
 };
 
-module.exports = { generateBillPdf, titleOf };
+/* ─── Shared pieces for receipts and statements ─────────── */
+
+const newDoc = (title, author) => {
+  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: { Title: title, Author: author || 'Print-N-Gift' } });
+  const chunks = [];
+  const done = new Promise((resolve, reject) => {
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+  });
+  return { doc, done };
+};
+
+/** Shop name / address on the left, a title and key facts on the right. Returns the y below. */
+const header = (doc, s, title, meta) => {
+  const L = 36;
+  const R = doc.page.width - 36;
+  const W = R - L;
+  doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(18).text(s.name || 'Print-N-Gift', L, 36, { width: W * 0.6 });
+  doc.fillColor(MUTED).font('Helvetica').fontSize(8.5);
+  if (s.address) doc.text(s.address, { width: W * 0.6 });
+  const contact = [s.phone && `Ph: ${s.phone}`, s.email].filter(Boolean).join('  |  ');
+  if (contact) doc.text(contact, { width: W * 0.6 });
+  if (s.gstin) doc.fillColor(INK).font('Helvetica-Bold').text(`GSTIN: ${s.gstin}`, { width: W * 0.6 });
+  const left = doc.y;
+  doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(15).text(title, L + W * 0.55, 36, { width: W * 0.45, align: 'right' });
+  let my = 58;
+  doc.fontSize(9);
+  meta.forEach(([k, v]) => {
+    doc.font('Helvetica').fillColor(MUTED).text(k, L + W * 0.5, my, { width: W * 0.22, align: 'right' });
+    doc.fillColor(INK).font('Helvetica-Bold').text(v, L + W * 0.73, my, { width: W * 0.27, align: 'right' });
+    my += 13;
+  });
+  const y = Math.max(left, my) + 10;
+  doc.moveTo(L, y).lineTo(R, y).strokeColor(BRAND).lineWidth(1.2).stroke();
+  return y + 10;
+};
+
+const partyBlock = (doc, label, p, y) => {
+  const L = 36;
+  const W = doc.page.width - 72;
+  doc.fillColor(MUTED).fontSize(8).font('Helvetica-Bold').text(label, L, y);
+  doc.fillColor(INK).fontSize(10.5).text(p.firmName || p.name || '', L, y + 11, { width: W * 0.6 });
+  doc.font('Helvetica').fontSize(8.5);
+  if (p.firmName && p.name) doc.fillColor(INK).text(p.name, { width: W * 0.6 });
+  if (p.address) doc.fillColor(MUTED).text(p.address, { width: W * 0.6 });
+  if (p.phone) doc.fillColor(MUTED).text(`Ph: ${p.phone}`, { width: W * 0.6 });
+  if (p.gstin) doc.fillColor(INK).font('Helvetica-Bold').text(`GSTIN: ${p.gstin}`, { width: W * 0.6 });
+  return doc.y + 14;
+};
+
+const signature = (doc, s, y) => {
+  const L = 36;
+  const R = doc.page.width - 36;
+  const W = R - L;
+  doc.font('Helvetica').fontSize(8.5).fillColor(INK).text(`For ${s.name || 'Print-N-Gift'}`, L + W * 0.62, y, { width: W * 0.38, align: 'right' });
+  doc.moveTo(L + W * 0.7, y + 46).lineTo(R, y + 46).strokeColor(LINE).lineWidth(0.5).stroke();
+  doc.fontSize(8).fillColor(MUTED).text('Authorised signatory', L + W * 0.62, y + 50, { width: W * 0.38, align: 'right' });
+};
+
+const stampOn = (doc, text, color) => {
+  const R = doc.page.width - 36;
+  doc.save();
+  doc.switchToPage(0);
+  doc.rotate(-18, { origin: [R - 120, 150] });
+  doc.font('Helvetica-Bold').fontSize(30).fillColor(color).opacity(0.18).text(text, R - 230, 140, { width: 220, align: 'center' });
+  doc.restore();
+};
+
+/** A4 payment receipt. */
+const generateReceiptPdf = async (r) => {
+  const { doc, done } = newDoc(`Receipt ${r.receiptNumber}`, r.seller?.name);
+  const L = 36;
+  const R = doc.page.width - 36;
+  const W = R - L;
+  let y = header(doc, r.seller || {}, 'PAYMENT RECEIPT', [
+    ['Receipt No.', r.receiptNumber],
+    ['Date', day(r.date)],
+  ]);
+  y = partyBlock(doc, 'RECEIVED FROM', r.party || {}, y);
+
+  doc.rect(L, y, W, 54).fill('#eeeaf6');
+  doc.fillColor(MUTED).font('Helvetica-Bold').fontSize(8).text('AMOUNT RECEIVED', L + 12, y + 10);
+  doc.fillColor(BRAND).fontSize(20).text(rs(r.amount), L + 12, y + 22, { width: W * 0.5 });
+  doc.fillColor(INK).font('Helvetica').fontSize(9).text(numberToWords(Math.round(r.amount)), L + W * 0.45, y + 14, { width: W * 0.55 - 12, align: 'right' });
+  y += 66;
+
+  const rows = [
+    ['Paid by', r.paidVia],
+    ...(r.reference && r.reference !== r.razorpayPaymentId ? [['Reference / UTR', r.reference]] : []),
+    ...(r.razorpayPaymentId ? [['Razorpay payment ID', r.razorpayPaymentId]] : []),
+    ...(r.note ? [['Note', r.note]] : []),
+  ];
+  doc.fontSize(9);
+  rows.forEach(([k, v]) => {
+    doc.font('Helvetica').fillColor(MUTED).text(k, L, y, { width: W * 0.3 });
+    doc.fillColor(INK).text(v, L + W * 0.3, y, { width: W * 0.7 });
+    y = Math.max(y + 14, doc.y + 3);
+  });
+  y += 8;
+
+  if (r.allocations?.length || r.advance > 0) {
+    doc.rect(L, y, W, 18).fill('#eeeaf6');
+    doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(8);
+    doc.text('ADJUSTED AGAINST', L + 6, y + 5, { width: W * 0.4 });
+    doc.text('BILL TOTAL', L + W * 0.4, y + 5, { width: W * 0.2, align: 'right' });
+    doc.text('THIS PAYMENT', L + W * 0.6, y + 5, { width: W * 0.2, align: 'right' });
+    doc.text('BILL BALANCE NOW', L + W * 0.8, y + 5, { width: W * 0.2 - 6, align: 'right' });
+    y += 22;
+    doc.font('Helvetica').fontSize(9).fillColor(INK);
+    (r.allocations || []).forEach((a) => {
+      doc.text(`Bill ${a.billNumber}`, L + 6, y, { width: W * 0.4 });
+      doc.text(a.billTotal != null ? rs(a.billTotal) : '-', L + W * 0.4, y, { width: W * 0.2, align: 'right' });
+      doc.text(rs(a.amount), L + W * 0.6, y, { width: W * 0.2, align: 'right' });
+      doc.text(a.billBalance != null ? rs(a.billBalance) : '-', L + W * 0.8, y, { width: W * 0.2 - 6, align: 'right' });
+      y += 15;
+      doc.moveTo(L, y - 2).lineTo(R, y - 2).strokeColor(LINE).lineWidth(0.5).stroke();
+    });
+    if (r.advance > 0) {
+      doc.text('Kept as advance', L + 6, y, { width: W * 0.4 });
+      doc.text(rs(r.advance), L + W * 0.6, y, { width: W * 0.2, align: 'right' });
+      y += 15;
+    }
+    y += 6;
+  }
+  if (r.status !== 'VOID') {
+    const bal = r.accountBalance;
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor(bal > 0.5 ? '#b42318' : '#067647');
+    doc.text(bal > 0.5 ? `Total still due on your account: ${rs(bal)}` : bal < -0.5 ? `Advance with us: ${rs(-bal)}` : 'Nothing due on your account. Thank you!', L, y, { width: W });
+    doc.font('Helvetica').fontSize(7.5).fillColor(MUTED).text(`As on ${day(new Date())}`, L, doc.y + 1);
+    y = doc.y + 18;
+  } else {
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#b42318').text(`This payment was cancelled${r.voidReason ? `: ${r.voidReason}` : ''}.`, L, y, { width: W });
+    y = doc.y + 18;
+  }
+  signature(doc, r.seller || {}, y);
+  doc.fontSize(7).fillColor(MUTED).text('This is a computer-generated receipt.', L, doc.page.height - 50, { width: W, align: 'center' });
+  if (r.status === 'VOID') stampOn(doc, 'CANCELLED', '#b42318');
+  else stampOn(doc, 'RECEIVED', '#067647');
+  doc.end();
+  return done;
+};
+
+const bal = (v) => (v > 0.005 ? `${rs(v)} Dr` : v < -0.005 ? `${rs(-v)} Cr` : rs(0));
+
+/** A4 account statement (ledger) for a customer. */
+const generateStatementPdf = async (st, seller) => {
+  const p = st.party || {};
+  const { doc, done } = newDoc(`Statement ${p.firmName || p.name}`, seller?.name);
+  const L = 36;
+  const R = doc.page.width - 36;
+  const W = R - L;
+  let y = header(doc, seller || {}, 'ACCOUNT STATEMENT', [
+    ['From', day(st.from)],
+    ['To', day(st.to)],
+  ]);
+  y = partyBlock(doc, 'CUSTOMER', p, y);
+
+  const cols = [
+    ['Date', 64, 'left'],
+    ['Details', 0, 'left'],
+    ['Bill (Dr)', 78, 'right'],
+    ['Paid (Cr)', 78, 'right'],
+    ['Balance', 90, 'right'],
+  ];
+  cols[1][1] = W - cols.reduce((s2, c) => s2 + c[1], 0);
+  const xs = [];
+  cols.reduce((x, c) => (xs.push(x), x + c[1]), L);
+  const head = () => {
+    doc.rect(L, y, W, 18).fill('#eeeaf6');
+    doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(8);
+    cols.forEach(([label, w, align], i) => doc.text(label, xs[i] + 3, y + 5, { width: w - 6, align }));
+    y += 20;
+    doc.font('Helvetica').fontSize(8.5).fillColor(INK);
+  };
+  const row = (cells, { bold = false } = {}) => {
+    const h = Math.max(doc.heightOfString(cells[1], { width: cols[1][1] - 6 }), 11) + 7;
+    if (y + h > doc.page.height - 60) {
+      doc.addPage();
+      y = 36;
+      head();
+    }
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5);
+    cells.forEach((c, i) => doc.fillColor(i === 3 && c ? '#067647' : INK).text(c, xs[i] + 3, y + 3, { width: cols[i][1] - 6, align: cols[i][2] }));
+    y += h;
+    doc.moveTo(L, y).lineTo(R, y).strokeColor(LINE).lineWidth(0.5).stroke();
+  };
+  head();
+  row([day(st.from), 'Opening balance', '', '', bal(st.opening)], { bold: true });
+  (st.entries || []).forEach((e) => {
+    const details = e.kind === 'BILL' ? `${e.ref} - ${e.description}` : [e.description, e.receiptNumber && `Receipt ${e.receiptNumber}`, e.ref].filter(Boolean).join(' - ');
+    row([day(e.date), details.replace(/₹/g, 'Rs.'), e.debit ? num(e.debit) : '', e.credit ? num(e.credit) : '', bal(e.balance)]);
+  });
+  if (!st.entries?.length) row(['', 'No bills or payments in this period.', '', '', '']);
+  row(['', 'Total for the period', num(st.totalBilled), num(st.totalReceived), bal(st.closing)], { bold: true });
+
+  y += 12;
+  if (y + 60 > doc.page.height - 50) {
+    doc.addPage();
+    y = 36;
+  }
+  doc.font('Helvetica-Bold').fontSize(10.5).fillColor(st.closing > 0.005 ? '#b42318' : '#067647');
+  doc.text(st.closing > 0.005 ? `Balance due on ${day(st.to)}: ${rs(st.closing)}` : st.closing < -0.005 ? `Advance on ${day(st.to)}: ${rs(-st.closing)}` : `Nothing due on ${day(st.to)}`, L, y, { width: W });
+  doc.font('Helvetica').fontSize(7.5).fillColor(MUTED).text('Dr = amount you owe us · Cr = advance with us', L, doc.y + 2);
+  signature(doc, seller || {}, doc.y + 14);
+
+  const pages = doc.bufferedPageRange();
+  for (let i = 0; i < pages.count; i += 1) {
+    doc.switchToPage(i);
+    doc.fontSize(7).fillColor(MUTED).text(`Page ${i + 1} of ${pages.count}`, L, doc.page.height - 48, { width: W, align: "center", lineBreak: false });
+  }
+  doc.end();
+  return done;
+};
+
+module.exports = { generateBillPdf, generateReceiptPdf, generateStatementPdf, titleOf };

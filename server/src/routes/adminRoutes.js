@@ -91,6 +91,16 @@ router.get('/billing/draft/enquiry/:enquiryNumber', billing.draftFromEnquiry);
 router.get('/billing/products', billing.searchProducts);
 router.post('/billing/payments', billing.recordPayment);
 router.post('/billing/payments/:id/void', billing.voidPayment);
+router.get('/billing/payments', billing.listPayments);
+router.get('/billing/payments/export', billing.exportPayments);
+router.get('/billing/payments/:id/receipt', billing.getReceipt);
+router.get('/billing/payments/:id/receipt/pdf', billing.receiptPdf);
+router.get('/billing/parties/:id/statement/pdf', billing.statementPdf);
+router.post('/billing/paylinks', billing.createPayLink);
+router.post('/billing/paylinks/sync', billing.syncPayLinks);
+router.post('/billing/paylinks/:id/cancel', billing.cancelPayLink);
+router.get('/billing/activity', billing.listActivity);
+router.post('/billing/activity/share', billing.logShare);
 // Product & Inventory Management
 router.get('/products', getAdminProducts);
 router.get('/products/:id', getAdminProductDetail);

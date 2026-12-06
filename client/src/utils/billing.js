@@ -116,6 +116,34 @@ export const reminderWhatsapp = (party, storeName = 'Print-N-Gift') =>
 export const statementWhatsapp = (party, storeName = 'Print-N-Gift') =>
   customerWhatsappLink(party.phone, [`Namaste ${party.name},`, `Your account statement from ${storeName}:`, statementLink(party), party.balance > 0 ? `Balance due: ${formatINR(party.balance)}` : ''].filter(Boolean).join('\n'));
 
+export const receiptLink = (payment) => `${window.location.origin}/receipt/${payment.receiptToken}`;
+
+/** WhatsApp message with a payment receipt. */
+export const receiptWhatsapp = (payment, party, storeName = 'Print-N-Gift') =>
+  customerWhatsappLink(
+    party?.phone,
+    [`Namaste ${party?.name || ''},`, `We received ${formatINR(payment.amount)} — thank you!`, `Receipt ${payment.receiptNumber} from ${storeName}:`, receiptLink(payment)].join('\n')
+  );
+
+/** WhatsApp message with an online payment link (Razorpay). */
+export const payLinkWhatsapp = ({ phone, name, amount, url, billNumber }, storeName = 'Print-N-Gift') =>
+  customerWhatsappLink(
+    phone,
+    [`Namaste ${name || ''},`, billNumber ? `Please pay ${formatINR(amount)} for bill ${billNumber} from ${storeName}.` : `Please pay ${formatINR(amount)} to ${storeName}.`, `Pay online (UPI / card / net banking): ${url}`, 'Thank you!'].join('\n')
+  );
+
+const GATEWAY_METHOD = { upi: 'UPI', card: 'Card', netbanking: 'Net banking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later' };
+/** "UPI · name@okaxis" for an online payment, or the method name. */
+export const paidViaText = (p) => {
+  const g = p.gateway;
+  if (!g) return METHOD_LABEL[p.method] || p.method;
+  const detail = g.vpa || (g.cardLast4 ? `${g.cardNetwork || 'Card'} •••• ${g.cardLast4}` : '') || g.bank || g.wallet || '';
+  return ['Online', GATEWAY_METHOD[g.method] || g.method, detail].filter(Boolean).join(' · ');
+};
+
+/** True when a bill's due date has passed and money is still owed. */
+export const isOverdue = (bill) => bill.status !== 'CANCELLED' && bill.balance > 0 && bill.dueDate && dayKeyOf(bill.dueDate) < todayKey();
+
 export const copyText = async (text) => {
   try {
     await navigator.clipboard.writeText(text);

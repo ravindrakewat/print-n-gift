@@ -1,16 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Download, IndianRupee, Receipt, Wallet, CalendarRange } from 'lucide-react';
+import { Plus, Download, IndianRupee, Receipt, Wallet, CalendarRange, AlarmClock } from 'lucide-react';
 import { PageHeader, Toolbar, SearchBox, FilterSelect, DataTable, StatCard, useAdminList, useToast, Panel } from '../../components/admin/AdminUI';
 import { billingSummary, listBills, exportBillsCsv } from '../../services/billingService';
 import { errorMessage, formatDate, formatINR } from '../../utils/format';
-import { PAYMENT_STATUS, fyOf, todayKey } from '../../utils/billing';
+import { PAYMENT_STATUS, fyOf, todayKey, isOverdue } from '../../utils/billing';
 import { useT, t as translateNow } from '../../i18n';
 
 export const BillStatus = ({ bill }) => {
   const { t } = useT();
   const [label, tone] = PAYMENT_STATUS[bill.status === 'CANCELLED' ? 'CANCELLED' : bill.paymentStatus] || ['—', 'info'];
-  return <span className={`badge badge-${tone}`}>{t(label)}</span>;
+  return (
+    <>
+      <span className={`badge badge-${tone}`}>{t(label)}</span>
+      {isOverdue(bill) && <span className="badge badge-danger bill-overdue">{t('Overdue')}</span>}
+    </>
+  );
 };
 
 /** Quick date ranges for the filters. */
@@ -85,6 +90,9 @@ const AdminBills = () => {
         <StatCard label="Billed this month" value={formatINR(summary?.monthBilled)} hint={summary ? t('{count} bills', { count: summary.monthBills || 0 }) : undefined} icon={Receipt} loading={!summary} />
         <StatCard label="Received this month" value={formatINR(summary?.monthReceived)} icon={IndianRupee} tone="gold" loading={!summary} />
         <StatCard label="To collect (all customers)" value={formatINR(summary?.receivable)} hint={summary ? t('{count} customers with dues', { count: summary.partiesWithDues || 0 }) : undefined} icon={Wallet} tone="danger" to="/admin/parties?dues=1" loading={!summary} />
+        {summary?.overdueBills > 0 && (
+          <StatCard label="Overdue (past due date)" value={formatINR(summary.overdueAmount)} hint={t('{count} bills', { count: summary.overdueBills })} icon={AlarmClock} tone="danger" to="/admin/bills?status=OVERDUE" />
+        )}
         <StatCard label="Billed this financial year" value={formatINR(summary?.yearBilled)} hint={summary?.financialYear ? `FY ${summary.financialYear}` : undefined} icon={CalendarRange} tone="info" loading={!summary} />
       </div>
 
@@ -94,7 +102,7 @@ const AdminBills = () => {
           label={t('Status')}
           value={query.status}
           onChange={(v) => set({ status: v })}
-          options={[['', 'All bills'], ['DUE', 'Not fully paid'], ['UNPAID', 'Unpaid'], ['PARTIAL', 'Part paid'], ['PAID', 'Paid'], ['CANCELLED', 'Cancelled']]}
+          options={[['', 'All bills'], ['DUE', 'Not fully paid'], ['OVERDUE', 'Overdue'], ['UNPAID', 'Unpaid'], ['PARTIAL', 'Part paid'], ['PAID', 'Paid'], ['CANCELLED', 'Cancelled']]}
         />
         <FilterSelect label={t('GST')} value={query.gst} onChange={(v) => set({ gst: v })} options={[['', 'GST and non-GST'], ['yes', 'GST bills'], ['no', 'Without GST']]} />
         <select

@@ -132,6 +132,7 @@ const AdminSettings = () => {
           accountNumber: s.billing?.accountNumber || '',
           ifsc: s.billing?.ifsc || '',
           branch: s.billing?.branch || '',
+          onlinePay: s.billing?.onlinePay !== false,
           taxPrefix: s.billing?.taxPrefix || 'PNG',
           billPrefix: s.billing?.billPrefix || 'PNGB',
           defaultGstRate: String(s.billing?.defaultGstRate ?? 18),
@@ -357,6 +358,14 @@ const AdminSettings = () => {
               <Field label="Terms printed on bills" className="span-2">
                 <textarea className="textarea" rows={3} value={f.billing.terms} onChange={setBilling('terms')} maxLength={1500} />
               </Field>
+            </div>
+            <div style={{ marginTop: 'var(--space-4)' }}>
+              <Switch
+                label="Show “Pay online” on bills and statements"
+                hint="Customers pay by UPI, card or net banking through Razorpay; the payment is recorded automatically with a receipt. Razorpay charges a fee per payment."
+                checked={f.billing.onlinePay}
+                onChange={(v) => setF({ ...f, billing: { ...f.billing, onlinePay: v } })}
+              />
             </div>
           </Panel>
 

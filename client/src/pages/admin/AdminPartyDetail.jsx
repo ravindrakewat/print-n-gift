@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Plus, IndianRupee, Pencil, Printer, Link2, Trash2 } from 'lucide-react';
+import { Plus, IndianRupee, Pencil, Printer, Link2, Trash2, Download, Globe } from 'lucide-react';
 import { PageHeader, Panel, useToast } from '../../components/admin/AdminUI';
 import { WhatsAppIcon } from '../../components/common/WhatsAppButton';
 import { ConfirmDialog, ErrorState, Field, Skeleton } from '../../components/ui';
 import { PartyModal, PaymentModal } from '../../components/billing/BillingModals';
 import StatementTable from '../../components/billing/StatementTable';
+import { ActivityList, PayLinkModal, PayLinksList, ReceiptButtons } from '../../components/billing/BillingExtras';
 import { BillStatus } from './AdminBills';
 import { Balance } from './AdminParties';
-import { getParty, partyStatement, voidBillPayment } from '../../services/billingService';
+import { getParty, partyStatement, voidBillPayment, downloadStatementPdf, logShare } from '../../services/billingService';
 import { errorMessage, formatDate, formatINR } from '../../utils/format';
-import { fyOf, todayKey, reminderWhatsapp, statementWhatsapp, statementLink, copyText, METHOD_LABEL } from '../../utils/billing';
+import { fyOf, todayKey, reminderWhatsapp, statementWhatsapp, statementLink, copyText, paidViaText } from '../../utils/billing';
 import { useT, t as translateNow } from '../../i18n';
 
 export const statementRanges = () => {
@@ -38,6 +39,8 @@ const AdminPartyDetail = () => {
   const [stError, setStError] = useState('');
   const [editing, setEditing] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [version, setVersion] = useState(0);
   const [voiding, setVoiding] = useState(null);
   const [voidReason, setVoidReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,6 +49,7 @@ const AdminPartyDetail = () => {
     setError('');
     try {
       setParty((await getParty(id)).data);
+      setVersion((v) => v + 1);
     } catch (err) {
       setError(errorMessage(err, 'Could not load this customer.'));
     }
@@ -85,6 +89,15 @@ const AdminPartyDetail = () => {
       setBusy(false);
     }
   };
+  const shared = (channel) => logShare({ party: party._id, channel }).then(() => setVersion((v) => v + 1));
+  const statementPdf = async () => {
+    try {
+      await downloadStatementPdf(party, range);
+      shared('PDF');
+    } catch (err) {
+      toast(errorMessage(err, 'Could not download the PDF.'), 'error');
+    }
+  };
   const currentRange = ranges.find(([, , f, to]) => f === range.from && to === range.to)?.[0] || 'custom';
   const title = party.firmName || party.name;
 
@@ -120,17 +133,24 @@ const AdminPartyDetail = () => {
             <button type="button" className="btn btn-primary" onClick={() => setPaying(true)}>
               <IndianRupee size={17} /> {t('Record payment')}
             </button>
+            <button type="button" className="btn" onClick={() => setLinkOpen(true)}>
+              <Globe size={17} /> {t('Online payment link')}
+            </button>
             {party.phone && party.balance > 0.5 && (
-              <a className="btn btn-whatsapp" href={reminderWhatsapp(party)} target="_blank" rel="noopener noreferrer">
+              <a className="btn btn-whatsapp" href={reminderWhatsapp(party)} target="_blank" rel="noopener noreferrer" onClick={() => shared('REMINDER')}>
                 <WhatsAppIcon size={17} /> {t('Payment reminder')}
               </a>
             )}
             {party.phone && (
-              <a className="btn" href={statementWhatsapp(party)} target="_blank" rel="noopener noreferrer">
+              <a className="btn" href={statementWhatsapp(party)} target="_blank" rel="noopener noreferrer" onClick={() => shared('STATEMENT')}>
                 <WhatsAppIcon size={17} /> {t('Send statement')}
               </a>
             )}
-            <button type="button" className="btn" onClick={async () => toast((await copyText(statementLink(party))) ? 'Link copied' : statementLink(party))}>
+            <button type="button" className="btn" onClick={async () => {
+                toast((await copyText(statementLink(party))) ? 'Link copied' : statementLink(party));
+                shared('LINK');
+              }}
+            >
               <Link2 size={17} /> {t('Statement link')}
             </button>
           </div>
@@ -144,9 +164,14 @@ const AdminPartyDetail = () => {
       <Panel
         title="Account statement"
         actions={
-          <button type="button" className="btn btn-sm no-print" onClick={() => window.print()}>
-            <Printer size={15} /> {t('Print')}
-          </button>
+          <span className="no-print" style={{ display: 'inline-flex', gap: 'var(--space-2)' }}>
+            <button type="button" className="btn btn-sm" onClick={statementPdf}>
+              <Download size={15} /> PDF
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => window.print()}>
+              <Printer size={15} /> {t('Print')}
+            </button>
+          </span>
         }
       >
         <div className="statement-filters no-print">
@@ -209,26 +234,37 @@ const AdminPartyDetail = () => {
                   <div>
                     <strong>{formatINR(p.amount)}</strong>
                     <span className="text-xs muted">
-                      {formatDate(p.date)} · {t(METHOD_LABEL[p.method] || p.method)}
+                      {formatDate(p.date)} · {t(paidViaText(p))}
                       {p.reference ? ` · ${p.reference}` : ''}
+                      {p.receiptNumber ? ` · ${p.receiptNumber}` : ''}
                     </span>
                     <span className="text-xs muted">
                       {p.status === 'VOID'
                         ? t('Removed{reason}', { reason: p.voidReason ? `: ${p.voidReason}` : '' })
-                        : [p.allocations?.length ? t('For {bills}', { bills: p.allocations.map((a) => a.billNumber).join(', ') }) : '', p.unallocated > 0 ? t('{amount} advance', { amount: formatINR(p.unallocated) }) : '', p.note]
+                        : [p.allocations?.length ? t('For {bills}', { bills: p.allocations.map((a) => a.billNumber).join(', ') }) : '', p.unallocated > 0 ? t('{amount} advance', { amount: formatINR(p.unallocated) }) : '', p.gateway ? '' : p.note]
                             .filter(Boolean)
                             .join(' · ')}
                     </span>
                   </div>
                   {p.status !== 'VOID' && (
-                    <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t('Remove payment')} title={t('Remove payment')} onClick={() => setVoiding(p)}>
-                      <Trash2 size={16} />
-                    </button>
+                    <span className="party-list-end">
+                      <ReceiptButtons payment={p} party={party} toast={toast} />
+                      <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t('Remove payment')} title={t('Remove payment')} onClick={() => setVoiding(p)}>
+                        <Trash2 size={16} />
+                      </button>
+                    </span>
                   )}
                 </li>
               ))}
             </ul>
           )}
+          <PayLinksList links={party.payLinks || []} party={party} phone={party.phone} name={party.name} onChange={refresh} toast={toast} />
+        </Panel>
+      </div>
+
+      <div className="no-print" style={{ marginTop: 'var(--space-6)' }}>
+        <Panel title="History">
+          <ActivityList party={party._id} version={version} />
         </Panel>
       </div>
 
@@ -252,6 +288,7 @@ const AdminPartyDetail = () => {
           await refresh();
         }}
       />
+      <PayLinkModal open={linkOpen} party={party} onClose={() => setLinkOpen(false)} onDone={load} />
       <ConfirmDialog
         open={Boolean(voiding)}
         title="Remove this payment?"

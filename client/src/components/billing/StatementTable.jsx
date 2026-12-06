@@ -48,6 +48,18 @@ const StatementTable = ({ st, billLink }) => {
                     <span>
                       {e.description}
                       {e.ref ? <span className="text-xs muted"> · {e.ref}</span> : null}
+                      {e.receiptNumber ? (
+                        <span className="text-xs muted">
+                          {' · '}
+                          {e.receiptToken ? (
+                            <a href={`/receipt/${e.receiptToken}`} target="_blank" rel="noopener noreferrer">
+                              {t('Receipt {number}', { number: e.receiptNumber })}
+                            </a>
+                          ) : (
+                            t('Receipt {number}', { number: e.receiptNumber })
+                          )}
+                        </span>
+                      ) : null}
                     </span>
                   )}
                 </td>
