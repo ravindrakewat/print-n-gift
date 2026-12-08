@@ -5,6 +5,7 @@ import { adminGetEnquiry } from '../../services/enquiryService';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { errorMessage, formatDate, formatDateTime, formatINR } from '../../utils/format';
 import { t } from '../../i18n';
+import { BRAND, brandOf } from '../../config/brand';
 
 const METHOD = { RAZORPAY_LINK: 'Online (Razorpay)', UPI: 'UPI', CASH: 'Cash', BANK: 'Bank transfer', OTHER: 'Card / other' };
 const PURPOSE = { ADVANCE: 'Advance', BALANCE: 'Balance', FULL: 'Full payment', OTHER: 'Payment' };
@@ -17,7 +18,7 @@ const AdminReceipt = () => {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    document.title = `Receipt ${enquiryNumber} | Print-N-Gift`;
+    document.title = `Receipt ${enquiryNumber} | ${BRAND}`;
     adminGetEnquiry(enquiryNumber)
       .then((res) => setE(res.data))
       .catch((err) => setError(errorMessage(err, 'Could not load this order.')));
@@ -43,7 +44,7 @@ const AdminReceipt = () => {
       <article className="receipt">
         <header className="receipt-head">
           <div>
-            <h1>{s.storeName || 'Print-N-Gift'}</h1>
+            <h1>{brandOf(s.storeName)}</h1>
             <p>{s.legalBusinessName && s.legalBusinessName !== s.storeName ? s.legalBusinessName : 'Personalised prints & gifts'}</p>
             {s.businessAddress && <p>{s.businessAddress}</p>}
             <p>{[s.supportPhone, s.supportEmail].filter(Boolean).join(' · ')}</p>
@@ -118,7 +119,7 @@ const AdminReceipt = () => {
         </dl>
 
         <footer className="receipt-foot">
-          <p>{t('Thank you for choosing {store}! Keep this receipt and your order number for any queries.', { store: s.storeName || 'Print-N-Gift' })}</p>
+          <p>{t('Thank you for choosing {store}! Keep this receipt and your order number for any queries.', { store: brandOf(s.storeName) })}</p>
           <p>{t("Personalised items are made to your approved design and cannot be returned unless damaged or incorrect.")}</p>
         </footer>
       </article>

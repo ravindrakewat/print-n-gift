@@ -4,12 +4,13 @@ import { Search, ChevronLeft, Inbox } from 'lucide-react';
 import { Pagination, ErrorState } from '../ui';
 import { errorMessage } from '../../utils/format';
 import { useT } from '../../i18n';
+import { BRAND } from '../../config/brand';
 
 /* ─── Page header ───────────────────────────────────────── */
 export const PageHeader = ({ title, description, back, actions }) => {
   const { t } = useT();
   useEffect(() => {
-    document.title = `${title} · Admin | Print-N-Gift`;
+    document.title = `${title} · Admin | ${BRAND}`;
   }, [title]);
   return (
     <header className="admin-page-header">

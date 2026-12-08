@@ -6,6 +6,7 @@ const { PAYMENT_METHODS } = require('../models/BillPayment');
 const { LINE_TYPES } = require('../models/Bill');
 const ApiError = require('../utils/ApiError');
 const { searchTerm, parsePagination, paginationMeta } = require('../utils/queryHelpers');
+const { BRAND, brandOf } = require('../utils/brand');
 
 /**
  * Billing for the shop counter and for customers who pay later:
@@ -103,7 +104,7 @@ const sellerFrom = (s) => {
   const a = s.businessAddress || {};
   const state = s.stateName || a.state || '';
   return {
-    name: s.legalBusinessName || s.storeName || 'Print-N-Gift',
+    name: brandOf(s.legalBusinessName || s.storeName),
     address: [a.addressLine1, a.addressLine2, a.city, state, a.pincode].filter(Boolean).join(', '),
     gstin: s.gstin || '',
     state,
@@ -948,7 +949,7 @@ const getPublicBill = async (token, { track = false } = {}) => {
     payments: bill.payments.map(({ date, method, appliedHere, receiptNumber, receiptToken, gateway }) => ({ date, method, amount: appliedHere, receiptNumber, receiptToken, gatewayMethod: gateway?.method || '' })),
     pay: publicPaymentDetails(settings),
     onlinePay: onlinePayEnabled(settings) && bill.status === 'ISSUED' && bill.balance >= 1,
-    storeName: settings.storeName || 'Print-N-Gift',
+    storeName: brandOf(settings.storeName),
   };
 };
 
@@ -963,7 +964,7 @@ const getPublicStatement = async (token, query = {}, { track = false } = {}) => 
   const t = totals.get(String(party._id)) || { billed: 0, paid: 0 };
   const { _id, ...p } = data.party; // eslint-disable-line no-unused-vars
   const currentBalance = r2((full.openingBalance || 0) + t.billed - t.paid);
-  return { ...data, party: p, currentBalance, seller: sellerFrom(settings), pay: publicPaymentDetails(settings), onlinePay: onlinePayEnabled(settings) && currentBalance >= 1, storeName: settings.storeName || 'Print-N-Gift' };
+  return { ...data, party: p, currentBalance, seller: sellerFrom(settings), pay: publicPaymentDetails(settings), onlinePay: onlinePayEnabled(settings) && currentBalance >= 1, storeName: brandOf(settings.storeName) };
 };
 
 /* ─── Receipts ──────────────────────────────────────────── */
@@ -1007,7 +1008,7 @@ const receiptData = async (paymentDoc, settings) => {
     party: { name: party?.name || '', firmName: party?.firmName || '', phone: party?.phone || '', gstin: party?.gstin || '', address: party ? partyAddress(party) : '' },
     accountBalance: party ? r2((party.openingBalance || 0) + t.billed - t.paid) : 0,
     seller: sellerFrom(settings),
-    storeName: settings.storeName || 'Print-N-Gift',
+    storeName: brandOf(settings.storeName),
     createdAt: payment.createdAt,
   };
 };

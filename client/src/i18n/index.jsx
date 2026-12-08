@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Languages } from 'lucide-react';
+import { rebrand } from '../config/brand';
 
 // The Hindi dictionary is a separate download, fetched only when someone picks Hindi, so
 // English visitors (most ad traffic) get a smaller, faster page.
@@ -34,7 +35,7 @@ const fill = (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (m, k) => (vars[
 /** Translate without a component (e.g. inside helpers). Prefer useT() in components. */
 export const translate = (lang, text, vars) => {
   if (typeof text !== 'string' || !text) return text;
-  return fill(lang === 'hi' && hi ? hi[text] ?? text : text, vars);
+  return rebrand(fill(lang === 'hi' && hi ? hi[text] ?? text : text, vars));
 };
 
 // The language currently shown. Set while rendering so plain t() calls in any component

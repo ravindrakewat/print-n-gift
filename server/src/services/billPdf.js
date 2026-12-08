@@ -1,6 +1,7 @@
 const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
 const { numberToWords } = require('./invoiceService');
+const { brandOf } = require('../utils/brand');
 
 /**
  * A4 PDF of a bill (tax invoice / bill of supply), with UPI QR code and bank details.
@@ -22,7 +23,7 @@ const generateBillPdf = async (bill, { pay = {}, upiLink = '' } = {}) => {
   const qr = upiLink ? await QRCode.toBuffer(upiLink, { margin: 1, width: 240 }) : null;
 
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: { Title: `${titleOf(bill)} ${bill.billNumber}`, Author: bill.seller?.name || 'Print-N-Gift' } });
+    const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: { Title: `${titleOf(bill)} ${bill.billNumber}`, Author: brandOf(bill.seller?.name) } });
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -35,7 +36,7 @@ const generateBillPdf = async (bill, { pay = {}, upiLink = '' } = {}) => {
     const p = bill.partySnapshot || {};
 
     /* Header */
-    doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(18).text(s.name || 'Print-N-Gift', L, 36, { width: W * 0.6 });
+    doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(18).text(brandOf(s.name), L, 36, { width: W * 0.6 });
     doc.fillColor(MUTED).font('Helvetica').fontSize(8.5);
     if (s.address) doc.text(s.address, { width: W * 0.6 });
     const contact = [s.phone && `Ph: ${s.phone}`, s.email].filter(Boolean).join('  |  ');
@@ -231,7 +232,7 @@ const generateBillPdf = async (bill, { pay = {}, upiLink = '' } = {}) => {
       doc.font('Helvetica-Bold').fontSize(8).fillColor(MUTED).text('TERMS', L, ny, { width: leftW });
       doc.font('Helvetica').fontSize(8).fillColor(MUTED).text(bill.terms, L, doc.y + 2, { width: leftW });
     }
-    doc.font('Helvetica').fontSize(8.5).fillColor(INK).text(`For ${s.name || 'Print-N-Gift'}`, L + W * 0.62, y + 4, { width: W * 0.38, align: 'right' });
+    doc.font('Helvetica').fontSize(8.5).fillColor(INK).text(`For ${brandOf(s.name)}`, L + W * 0.62, y + 4, { width: W * 0.38, align: 'right' });
     doc.moveTo(L + W * 0.7, y + 52).lineTo(R, y + 52).strokeColor(LINE).stroke();
     doc.fontSize(8).fillColor(MUTED).text('Authorised signatory', L + W * 0.62, y + 56, { width: W * 0.38, align: 'right' });
 
@@ -256,7 +257,7 @@ const generateBillPdf = async (bill, { pay = {}, upiLink = '' } = {}) => {
 /* ─── Shared pieces for receipts and statements ─────────── */
 
 const newDoc = (title, author) => {
-  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: { Title: title, Author: author || 'Print-N-Gift' } });
+  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: { Title: title, Author: brandOf(author) } });
   const chunks = [];
   const done = new Promise((resolve, reject) => {
     doc.on('data', (c) => chunks.push(c));
@@ -271,7 +272,7 @@ const header = (doc, s, title, meta) => {
   const L = 36;
   const R = doc.page.width - 36;
   const W = R - L;
-  doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(18).text(s.name || 'Print-N-Gift', L, 36, { width: W * 0.6 });
+  doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(18).text(brandOf(s.name), L, 36, { width: W * 0.6 });
   doc.fillColor(MUTED).font('Helvetica').fontSize(8.5);
   if (s.address) doc.text(s.address, { width: W * 0.6 });
   const contact = [s.phone && `Ph: ${s.phone}`, s.email].filter(Boolean).join('  |  ');
@@ -308,7 +309,7 @@ const signature = (doc, s, y) => {
   const L = 36;
   const R = doc.page.width - 36;
   const W = R - L;
-  doc.font('Helvetica').fontSize(8.5).fillColor(INK).text(`For ${s.name || 'Print-N-Gift'}`, L + W * 0.62, y, { width: W * 0.38, align: 'right' });
+  doc.font('Helvetica').fontSize(8.5).fillColor(INK).text(`For ${brandOf(s.name)}`, L + W * 0.62, y, { width: W * 0.38, align: 'right' });
   doc.moveTo(L + W * 0.7, y + 46).lineTo(R, y + 46).strokeColor(LINE).lineWidth(0.5).stroke();
   doc.fontSize(8).fillColor(MUTED).text('Authorised signatory', L + W * 0.62, y + 50, { width: W * 0.38, align: 'right' });
 };

@@ -5,6 +5,7 @@ import { useCategories } from '../../hooks/useCategories';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { whatsappLink } from '../../utils/enquiry';
 import { t } from '../../i18n';
+import { BRAND } from '../../config/brand';
 
 const SOCIAL = [
   ['instagram', Instagram, 'Instagram'],
@@ -197,7 +198,7 @@ const Footer = () => {
         </div>
 
         <div className="footer-legal">
-          <span>© {year} Print-N-Gift. {t('All rights reserved.')}</span>
+          <span>© {year} {BRAND}. {t('All rights reserved.')}</span>
           <span className="footer-legal-links">
             <Link to="/privacy-policy">{t("Privacy policy")}</Link>
             <Link to="/terms">{t("Terms")}</Link>

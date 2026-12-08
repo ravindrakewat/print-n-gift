@@ -3,6 +3,7 @@ const { Order, Invoice, StoreSettings, User, Product } = require('../models');
 const { calculateOrderTaxBreakdown, roundPaise } = require('./taxService');
 const ApiError = require('../utils/ApiError');
 const { searchTerm } = require('../utils/queryHelpers');
+const { BRAND, brandOf } = require('../utils/brand');
 
 /**
  * Generate unique atomic invoice number
@@ -95,7 +96,7 @@ const getOrCreateInvoiceForOrder = async (orderNumber, userId = null, isAdmin = 
     .join(', ');
 
   const sellerSnapshot = {
-    legalBusinessName: settings.legalBusinessName || settings.storeName || 'Print-N-Gift',
+    legalBusinessName: brandOf(settings.legalBusinessName || settings.storeName),
     businessAddress: sellerAddressStr,
     gstin: settings.gstin || '',
     stateCode: settings.stateCode || addr.stateCode || '',

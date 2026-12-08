@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Breadcrumbs from '../components/layout/Breadcrumbs';
 import { useStoreSettings } from '../hooks/useStoreSettings';
 import { usePageTitle } from '../hooks/useCategories';
+import { BRAND, brandOf, isRebranded } from '../config/brand';
 
 const UPDATED = '29 November 2026';
 
@@ -129,7 +130,7 @@ const Legal = ({ page }) => {
   const s = useStoreSettings();
   const [title, Body] = PAGES[page] || PAGES.terms;
   usePageTitle(title);
-  const settings = { ...s, storeName: s.storeName || 'Print-N-Gift', legalBusinessName: s.legalBusinessName || s.storeName || 'Print-N-Gift' };
+  const settings = { ...s, storeName: brandOf(s.storeName), legalBusinessName: isRebranded ? BRAND : s.legalBusinessName || s.storeName || BRAND };
 
   return (
     <div className="container container-narrow page">

@@ -6,6 +6,7 @@ import { createPayLink, cancelPayLink, syncPayLinks, listActivity, logShare, dow
 import { errorMessage, formatDate, formatDateTime, formatINR } from '../../utils/format';
 import { copyText, payLinkWhatsapp, receiptLink, receiptWhatsapp, METHOD_LABEL } from '../../utils/billing';
 import { useT } from '../../i18n';
+import { BRAND } from '../../config/brand';
 
 /* ─── Activity history ──────────────────────────────────── */
 
@@ -151,7 +152,7 @@ export const ActivityList = ({ bill, party, version = 0 }) => {
  * Make a Razorpay payment link for a bill (its balance) or an account (any amount), then
  * send it on WhatsApp or copy it.
  */
-export const PayLinkModal = ({ open, onClose, onDone, bill = null, party = null, storeName = 'Print-N-Gift' }) => {
+export const PayLinkModal = ({ open, onClose, onDone, bill = null, party = null, storeName = BRAND }) => {
   const { t } = useT();
   const due = bill ? bill.balance : Math.max(0, party?.balance || 0);
   const phone = bill ? bill.partySnapshot?.phone : party?.phone;

@@ -19,6 +19,7 @@ import {
 import { errorMessage, formatDate, formatINR } from '../utils/format';
 import { fyOf, todayKey, billTitle } from '../utils/billing';
 import { LanguageToggle, useT } from '../i18n';
+import { brandOf } from '../config/brand';
 
 /** Keep shared bills and statements out of search engines. */
 const useNoIndex = (title) => {
@@ -211,11 +212,11 @@ export const BillView = () => {
   }, [paid.state, bill, token]);
 
   if (!bill) return <Status error={error} loading />;
-  const upiLink = bill.status === 'ISSUED' ? upiPayLink(bill.pay, bill.balance, bill.seller?.name || bill.storeName, bill.billNumber) : '';
+  const upiLink = bill.status === 'ISSUED' ? upiPayLink(bill.pay, bill.balance, brandOf(bill.seller?.name || bill.storeName), bill.billNumber) : '';
 
   return (
     <Shell
-      storeName={bill.seller?.name || bill.storeName}
+      storeName={brandOf(bill.seller?.name || bill.storeName)}
       actions={
         <>
           <a className="btn btn-sm" href={publicBillPdfUrl(token)}>
@@ -270,7 +271,7 @@ export const StatementView = () => {
 
   return (
     <Shell
-      storeName={s.name || st.storeName}
+      storeName={brandOf(s.name || st.storeName)}
       actions={
         <>
           <a className="btn btn-sm" href={publicStatementPdfUrl(token, range)}>
@@ -373,7 +374,7 @@ export const ReceiptView = () => {
 
   return (
     <Shell
-      storeName={s.name || r.storeName}
+      storeName={brandOf(s.name || r.storeName)}
       actions={
         <>
           <a className="btn btn-sm" href={publicReceiptPdfUrl(token)}>

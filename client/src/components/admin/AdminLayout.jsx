@@ -9,6 +9,7 @@ import { canOpen, can, isOwner, isStaff } from '../../utils/permissions';
 import { useT, LanguageToggle } from '../../i18n';
 import { useAuth } from '../../context/AuthContext';
 import { adminListEnquiries } from '../../services/enquiryService';
+import { BRAND } from '../../config/brand';
 
 // Day-to-day work first. Pages from the old online-checkout shop live under "More".
 const NAV = [
@@ -133,7 +134,7 @@ const AdminLayout = () => {
         <div className="admin-brand">
           <img src="/logo.svg" alt="" width="36" height="36" />
           <span className="admin-brand-text">
-            <strong>Print-N-Gift</strong>
+            <strong>{BRAND}</strong>
             <span>{isOwner(user) ? 'Admin' : t('Staff')}</span>
           </span>
           <button type="button" className="admin-icon-btn admin-close-mobile" onClick={() => setMobileOpen(false)} aria-label="Close menu">

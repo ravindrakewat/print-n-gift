@@ -9,6 +9,7 @@ import { useWishlist } from '../../context/WishlistContext';
 import { useCategories } from '../../hooks/useCategories';
 import notificationService from '../../services/notificationService';
 import { useQuickEnquiry } from '../enquiry/QuickEnquiry';
+import { BRAND } from '../../config/brand';
 
 const CountBadge = ({ count, label }) =>
   count > 0 ? (
@@ -132,7 +133,7 @@ const MobileDrawer = ({ open, onClose, user, onLogout }) => {
       <nav className="drawer" ref={panelRef} aria-label={t('Main menu')}>
         <div className="drawer-head">
           <img src="/logo.svg" alt="" width="40" height="40" />
-          <span className="brand-name">Print-N-Gift</span>
+          <span className="brand-name">{BRAND}</span>
           <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label={t('Close menu')}>
             <X size={22} />
           </button>
@@ -256,10 +257,10 @@ const Header = () => {
           <Menu size={22} />
         </button>
 
-        <Link to="/" className="brand" aria-label="Print-N-Gift home">
+        <Link to="/" className="brand" aria-label={`${BRAND} home`}>
           <img src="/logo.svg" alt="" width="44" height="44" />
           <span className="brand-text">
-            <span className="brand-name">Print-N-Gift</span>
+            <span className="brand-name">{BRAND}</span>
             <span className="brand-tag desktop-only">{t('Prints, gifts & signage')}</span>
           </span>
         </Link>

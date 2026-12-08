@@ -5,6 +5,7 @@ import { optimizeImage } from './image';
  */
 
 import { getApiBaseUrl } from '../services/api';
+import { rebrand } from '../config/brand';
 
 /** Image for an enquiry line item: the saved URL, or the product's thumbnail via the media API. */
 export const enquiryItemImage = (item) =>
@@ -15,7 +16,7 @@ export const whatsappLink = (number, text = '') => {
   const digits = String(number || '').replace(/\D/g, '');
   if (digits.length < 10) return '';
   const full = digits.length === 10 ? `91${digits}` : digits;
-  return `https://wa.me/${full}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+  return `https://wa.me/${full}${text ? `?text=${encodeURIComponent(rebrand(text))}` : ''}`;
 };
 
 /** wa.me link to message a customer from the admin panel (Indian 10-digit numbers). */

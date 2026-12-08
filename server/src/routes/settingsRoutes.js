@@ -2,6 +2,7 @@ const express = require('express');
 const { StoreSettings } = require('../models');
 const { sendSuccess } = require('../utils/apiResponse');
 const { isEmailEnabled } = require('../services/emailService');
+const { BRAND, brandOf } = require('../utils/brand');
 
 const router = express.Router();
 
@@ -15,14 +16,14 @@ router.get('/public', async (req, res, next) => {
     const num = (v, fallback) => (typeof v === 'number' ? v : fallback);
     res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=120');
     return sendSuccess(res, 200, 'Store settings fetched', {
-      storeName: s.storeName || 'Print-N-Gift',
+      storeName: brandOf(s.storeName),
       supportEmail: s.supportEmail || '',
       supportPhone: s.supportPhone || '',
       whatsappNumber: s.whatsappNumber || '',
       enquiryResponseHours: num(s.enquiryResponseHours, 24),
       metaPixelId: s.metaPixelId || '',
       // Shown on the contact and policy pages (the same details appear on invoices).
-      legalBusinessName: s.legalBusinessName || s.storeName || 'Print-N-Gift',
+      legalBusinessName: brandOf(s.legalBusinessName || s.storeName),
       businessAddress: s.businessAddress
         ? ['addressLine1', 'addressLine2', 'city', 'state', 'pincode'].map((k) => s.businessAddress[k]).filter(Boolean).join(', ')
         : '',

@@ -1,3 +1,4 @@
+const { BRAND, brandOf } = require('../utils/brand');
 /**
  * Transactional email over SMTP. Configure with SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
  * and EMAIL_FROM (works with any SMTP provider: Gmail app password, Zoho, Resend, Brevo, SES…).
@@ -27,7 +28,7 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 const sendMail = async ({ to, subject, text, html }) => {
   if (!isEmailEnabled()) return false;
   await getTransporter().sendMail({
-    from: process.env.EMAIL_FROM || `Print-N-Gift <${process.env.SMTP_USER}>`,
+    from: process.env.EMAIL_FROM || `${BRAND()} <${process.env.SMTP_USER}>`,
     to,
     subject,
     text,
@@ -38,15 +39,15 @@ const sendMail = async ({ to, subject, text, html }) => {
 
 const sendPasswordResetEmail = async ({ to, name, resetUrl, minutes }) => {
   const greeting = name ? `Hi ${name},` : 'Hello,';
-  const text = `${greeting}\n\nWe received a request to reset your Print-N-Gift password.\nOpen this link within ${minutes} minutes to choose a new one:\n\n${resetUrl}\n\nIf you didn't ask for this, you can ignore this email; your password won't change.\n\n— Team Print-N-Gift`;
+  const text = `${greeting}\n\nWe received a request to reset your ${BRAND()} password.\nOpen this link within ${minutes} minutes to choose a new one:\n\n${resetUrl}\n\nIf you didn't ask for this, you can ignore this email; your password won't change.\n\n— Team ${BRAND()}`;
   const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1c2420">
   <h2 style="color:#0b3325;font-family:Georgia,serif">Reset your password</h2>
   <p>${escapeHtml(greeting)}</p>
-  <p>We received a request to reset your Print-N-Gift password. This link works for ${minutes} minutes.</p>
+  <p>We received a request to reset your ${BRAND()} password. This link works for ${minutes} minutes.</p>
   <p><a href="${escapeHtml(resetUrl)}" style="display:inline-block;background:#114231;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold">Choose a new password</a></p>
   <p style="color:#66716b;font-size:13px">If you didn't ask for this, ignore this email — your password won't change.</p>
 </div>`;
-  return sendMail({ to, subject: 'Reset your Print-N-Gift password', text, html });
+  return sendMail({ to, subject: `Reset your ${BRAND()} password`, text, html });
 };
 
 const storeUrl = () => (process.env.CLIENT_URL || '').replace(/\/$/, '');
@@ -58,7 +59,7 @@ const itemLines = (enquiry) =>
 const wrap = (title, bodyHtml) => `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1c2420;line-height:1.5">
   <h2 style="color:#0b3325;font-family:Georgia,serif">${escapeHtml(title)}</h2>
   ${bodyHtml}
-  <p style="color:#66716b;font-size:13px;margin-top:24px">— Team Print-N-Gift</p>
+  <p style="color:#66716b;font-size:13px;margin-top:24px">— Team ${BRAND()}</p>
 </div>`;
 
 /** Alert to the store team: a new enquiry arrived. */
@@ -101,7 +102,7 @@ const sendEnquiryReceivedEmail = async ({ to, enquiry, responseHours = 24 }) => 
      ${items.length ? `<ul>${(enquiry.items || []).map((i) => `<li>${escapeHtml(i.name)} × ${i.quantity}${i.customization ? ` — ${escapeHtml(i.customization)}` : ''}</li>`).join('')}</ul>` : ''}
      <p style="color:#66716b">Nothing has been charged. You pay only after you approve the final design and price.</p>`
   );
-  return sendMail({ to, subject: `Enquiry ${enquiry.enquiryNumber} received — Print-N-Gift`, text, html });
+  return sendMail({ to, subject: `Enquiry ${enquiry.enquiryNumber} received — ${BRAND()}`, text, html });
 };
 
 /** Status or quote update to the customer. */

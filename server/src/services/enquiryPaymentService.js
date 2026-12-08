@@ -4,6 +4,7 @@ const ApiError = require('../utils/ApiError');
 const { hasRazorpayCredentials, getRazorpay, safeEqualHex } = require('./paymentService');
 const { createNotification } = require('./notificationService');
 const { sendMail } = require('./emailService');
+const { BRAND, brandOf } = require('../utils/brand');
 
 /**
  * Payments against an enquiry's agreed quote.
@@ -60,9 +61,9 @@ const notifyPaid = async (e, payment) => {
   if (e.email) {
     sendMail({
       to: e.email,
-      subject: `Payment received for ${e.enquiryNumber} — Print-N-Gift`,
-      text: `Hi ${e.name},\n\n${message}\n\nWe'll keep you updated on WhatsApp.\n\n— Team Print-N-Gift`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><p>Hi ${e.name.replace(/[<>&]/g, '')},</p><p>${message}</p><p style="color:#66716b">— Team Print-N-Gift</p></div>`,
+      subject: `Payment received for ${e.enquiryNumber} — ${BRAND()}`,
+      text: `Hi ${e.name},\n\n${message}\n\nWe'll keep you updated on WhatsApp.\n\n— Team ${BRAND()}`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><p>Hi ${e.name.replace(/[<>&]/g, '')},</p><p>${message}</p><p style="color:#66716b">— Team ${BRAND()}</p></div>`,
     }).catch((err) => console.error('[Enquiry] Payment email failed:', err.message));
   }
 };
@@ -107,7 +108,7 @@ const createPaymentLink = async (enquiryNumber, body = {}, admin) => {
 
   const referenceId = `${e.enquiryNumber}-P${(e.payments || []).length + 1}-${crypto.randomBytes(2).toString('hex')}`.slice(0, 40);
   const clientUrl = (process.env.CLIENT_URL || '').replace(/\/$/, '');
-  const description = `${PURPOSE_LABEL[purpose]} — Print-N-Gift enquiry ${e.enquiryNumber}`.slice(0, 2048);
+  const description = `${PURPOSE_LABEL[purpose]} — ${BRAND()} enquiry ${e.enquiryNumber}`.slice(0, 2048);
 
   let link;
   try {

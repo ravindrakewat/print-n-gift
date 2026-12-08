@@ -5,6 +5,7 @@ const billing = require('./billingService');
 const { logActivity } = require('./billingActivity');
 const { hasRazorpayCredentials, getRazorpay, safeEqualHex } = require('./paymentService');
 const { sendMail } = require('./emailService');
+const { BRAND, brandOf } = require('../utils/brand');
 
 /**
  * Online payments for bills and customer accounts through Razorpay payment links.
@@ -170,8 +171,8 @@ const emailReceipt = (party, payment) => {
   sendMail({
     to: party.email,
     subject: `Payment received: ${amount} — receipt ${payment.receiptNumber}`,
-    text: `Hi ${party.name},\n\nWe received your payment of ${amount}. Thank you!\n\nReceipt ${payment.receiptNumber}: ${url}\n\n— Team Print-N-Gift`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><p>Hi ${String(party.name).replace(/[<>&]/g, '')},</p><p>We received your payment of <strong>${amount}</strong>. Thank you!</p><p><a href="${url}">View receipt ${payment.receiptNumber}</a></p><p style="color:#66716b">— Team Print-N-Gift</p></div>`,
+    text: `Hi ${party.name},\n\nWe received your payment of ${amount}. Thank you!\n\nReceipt ${payment.receiptNumber}: ${url}\n\n— Team ${BRAND()}`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><p>Hi ${String(party.name).replace(/[<>&]/g, '')},</p><p>We received your payment of <strong>${amount}</strong>. Thank you!</p><p><a href="${url}">View receipt ${payment.receiptNumber}</a></p><p style="color:#66716b">— Team ${BRAND()}</p></div>`,
   }).catch((err) => console.error('[Billing] Receipt email failed:', err.message));
 };
 

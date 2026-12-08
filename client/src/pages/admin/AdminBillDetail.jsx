@@ -15,6 +15,7 @@ import { getBill, cancelBill, downloadBillPdf, publicBillQrUrl, logShare } from 
 import { errorMessage, formatDate, formatINR } from '../../utils/format';
 import { billWhatsapp, billLink, copyText, paidViaText } from '../../utils/billing';
 import { useT } from '../../i18n';
+import { BRAND, brandOf } from '../../config/brand';
 
 const AdminBillDetail = () => {
   const { id } = useParams();
@@ -25,7 +26,7 @@ const AdminBillDetail = () => {
   const [toast, toastNode] = useToast();
   const [bill, setBill] = useState(null);
   const [pay, setPay] = useState({});
-  const [storeName, setStoreName] = useState('Print-N-Gift');
+  const [storeName, setStoreName] = useState(BRAND);
   const [error, setError] = useState('');
   const [payOpen, setPayOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -42,7 +43,7 @@ const AdminBillDetail = () => {
       setBill(b.data);
       setVersion((v) => v + 1);
       setPay(s.data?.billing || {});
-      setStoreName(s.data?.storeName || 'Print-N-Gift');
+      setStoreName(brandOf(s.data?.storeName));
     } catch (err) {
       setError(errorMessage(err, 'Could not load this bill.'));
     }

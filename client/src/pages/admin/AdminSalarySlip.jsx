@@ -10,6 +10,7 @@ import { errorMessage, formatDate, formatINR } from '../../utils/format';
 import { ROLE_LABEL } from '../../utils/permissions';
 import { ATT, TXN, monthLabel } from '../../utils/staff';
 import { useT } from '../../i18n';
+import { brandOf } from '../../config/brand';
 
 /** Printable salary slip for one worker and month. */
 const AdminSalarySlip = () => {
@@ -53,7 +54,7 @@ const AdminSalarySlip = () => {
       <article className="slip">
         <header className="slip-head">
           <div>
-            <h1>{store.storeName || 'Print-N-Gift'}</h1>
+            <h1>{brandOf(store.storeName)}</h1>
             {store.supportPhone && <p className="text-sm muted">{store.supportPhone}</p>}
           </div>
           <div className="slip-title">
@@ -149,7 +150,7 @@ const AdminSalarySlip = () => {
 
         <footer className="slip-sign">
           <span>{t('Worker’s signature')}</span>
-          <span>{t('For {store}', { store: store.storeName || 'Print-N-Gift' })}</span>
+          <span>{t('For {store}', { store: brandOf(store.storeName) })}</span>
         </footer>
       </article>
     </div>

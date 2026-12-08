@@ -7,6 +7,7 @@ import { adminCreatePaymentLink, adminRecordPayment, adminCancelPaymentLink, adm
 import { errorMessage, formatDateTime, formatINR } from '../../utils/format';
 import { customerWhatsappLink } from '../../utils/enquiry';
 import { t } from '../../i18n';
+import { BRAND } from '../../config/brand';
 
 const PURPOSE_LABEL = { ADVANCE: 'Advance', BALANCE: 'Balance', FULL: 'Full payment', OTHER: 'Payment' };
 const METHOD_LABEL = { RAZORPAY_LINK: 'Razorpay link', UPI: 'UPI', CASH: 'Cash', BANK: 'Bank transfer', OTHER: 'Other' };
@@ -14,7 +15,7 @@ const SHORT_LABEL = { ADVANCE: 'Advance', BALANCE: 'Balance', FULL: 'Full', OTHE
 const STATUS_TONE = { PAID: 'success', PENDING: 'warning', CANCELLED: 'danger', EXPIRED: 'danger' };
 
 const linkMessage = (e, p) =>
-  `Hi ${e.name.split(' ')[0]}, here is the secure payment link for your Print-N-Gift order ${e.enquiryNumber}:\n` +
+  `Hi ${e.name.split(' ')[0]}, here is the secure payment link for your ${BRAND} order ${e.enquiryNumber}:\n` +
   `${PURPOSE_LABEL[p.purpose]} — ${formatINR(p.amount)}\n${p.shortUrl}\n\nYou can pay by UPI, card or net banking. Thank you!`;
 
 /**

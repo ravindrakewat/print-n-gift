@@ -14,6 +14,7 @@ import { hasSignage, sizeText } from '../../utils/jobs';
 import { ErrorState, Field, Skeleton, StatusBadge } from '../../components/ui';
 import { errorMessage, formatDate, formatDateTime, formatINR } from '../../utils/format';
 import { ENQUIRY_STATUS, CONTACT_LABEL, customerWhatsappLink, enquiryItemImage } from '../../utils/enquiry';
+import { BRAND } from '../../config/brand';
 
 /** The usual next step for each status, offered as a one-click button. */
 const NEXT = {
@@ -140,7 +141,7 @@ const AdminEnquiryDetail = () => {
               </Link>
             )}
             {e.email && (
-              <a className="btn btn-sm" href={`mailto:${e.email}?subject=${encodeURIComponent(`Your Print-N-Gift enquiry ${e.enquiryNumber}`)}`}>
+              <a className="btn btn-sm" href={`mailto:${e.email}?subject=${encodeURIComponent(`Your ${BRAND} enquiry ${e.enquiryNumber}`)}`}>
                 <Mail size={15} /> Email
               </a>
             )}

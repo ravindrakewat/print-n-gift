@@ -1,5 +1,6 @@
 import { formatINR } from './format';
 import { customerWhatsappLink } from './enquiry';
+import { BRAND } from '../config/brand';
 
 /**
  * Bill maths shown live in the bill form. The server repeats the same calculation and its
@@ -94,7 +95,7 @@ export const billLink = (bill) => `${window.location.origin}/bill/${bill.shareTo
 export const statementLink = (party) => `${window.location.origin}/statement/${party.shareToken}`;
 
 /** WhatsApp message with the bill link, ready to send to the customer. */
-export const billWhatsapp = (bill, storeName = 'Print-N-Gift') => {
+export const billWhatsapp = (bill, storeName = BRAND) => {
   const who = bill.partySnapshot?.name || '';
   const lines = [
     `Namaste ${who},`,
@@ -107,26 +108,26 @@ export const billWhatsapp = (bill, storeName = 'Print-N-Gift') => {
   return customerWhatsappLink(bill.partySnapshot?.phone, lines.join('\n'));
 };
 
-export const reminderWhatsapp = (party, storeName = 'Print-N-Gift') =>
+export const reminderWhatsapp = (party, storeName = BRAND) =>
   customerWhatsappLink(
     party.phone,
     [`Namaste ${party.name},`, `This is a reminder from ${storeName}: ${formatINR(party.balance)} is due on your account.`, `Statement: ${statementLink(party)}`, 'Thank you!'].join('\n')
   );
 
-export const statementWhatsapp = (party, storeName = 'Print-N-Gift') =>
+export const statementWhatsapp = (party, storeName = BRAND) =>
   customerWhatsappLink(party.phone, [`Namaste ${party.name},`, `Your account statement from ${storeName}:`, statementLink(party), party.balance > 0 ? `Balance due: ${formatINR(party.balance)}` : ''].filter(Boolean).join('\n'));
 
 export const receiptLink = (payment) => `${window.location.origin}/receipt/${payment.receiptToken}`;
 
 /** WhatsApp message with a payment receipt. */
-export const receiptWhatsapp = (payment, party, storeName = 'Print-N-Gift') =>
+export const receiptWhatsapp = (payment, party, storeName = BRAND) =>
   customerWhatsappLink(
     party?.phone,
     [`Namaste ${party?.name || ''},`, `We received ${formatINR(payment.amount)} — thank you!`, `Receipt ${payment.receiptNumber} from ${storeName}:`, receiptLink(payment)].join('\n')
   );
 
 /** WhatsApp message with an online payment link (Razorpay). */
-export const payLinkWhatsapp = ({ phone, name, amount, url, billNumber }, storeName = 'Print-N-Gift') =>
+export const payLinkWhatsapp = ({ phone, name, amount, url, billNumber }, storeName = BRAND) =>
   customerWhatsappLink(
     phone,
     [`Namaste ${name || ''},`, billNumber ? `Please pay ${formatINR(amount)} for bill ${billNumber} from ${storeName}.` : `Please pay ${formatINR(amount)} to ${storeName}.`, `Pay online (UPI / card / net banking): ${url}`, 'Thank you!'].join('\n')

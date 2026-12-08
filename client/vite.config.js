@@ -1,8 +1,14 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
-  plugins: [react()],
+// The shop name in index.html (tab title, share previews) follows VITE_BRAND_NAME, like the app.
+const brandHtml = (brand) => ({
+  name: 'brand-html',
+  transformIndexHtml: (html) => (brand && brand !== 'Print-N-Gift' ? html.split('Print-N-Gift').join(brand) : html),
+});
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), brandHtml(String(loadEnv(mode, process.cwd(), '').VITE_BRAND_NAME || '').trim())],
   server: {
     port: 5173,
     proxy: {
@@ -26,4 +32,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

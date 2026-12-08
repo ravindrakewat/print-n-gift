@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { categoryService } from '../services/categoryService';
+import { BRAND } from '../config/brand';
 
 // Categories change rarely; share one request across all components for 5 minutes.
 let cache = null;
@@ -45,6 +46,6 @@ export const useCategories = () => {
 /** Set document.title consistently. */
 export const usePageTitle = (title) => {
   useEffect(() => {
-    document.title = title ? `${title} | Print-N-Gift` : 'Print-N-Gift | Prints, Gifts & Signage';
+    document.title = title ? `${title} | ${BRAND}` : `${BRAND} | Prints, Gifts & Signage`;
   }, [title]);
 };

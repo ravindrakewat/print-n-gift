@@ -4,6 +4,7 @@ const ApiError = require('../utils/ApiError');
 const { searchTerm } = require('../utils/queryHelpers');
 const ManualShippingProvider = require('./shippingProviders/manualShippingProvider');
 const { assertFulfillable, markCodPaid } = require('./adminOrderService');
+const { BRAND, brandOf } = require('../utils/brand');
 
 const SHIPPABLE_STATUSES = ['PLACED', 'CONFIRMED', 'PROCESSING', 'PACKED'];
 
@@ -258,7 +259,7 @@ const deliverShipment = async (shipmentId, deliveryData = {}) => {
   await createNotification({
     user: shipment.user,
     title: 'Order Delivered',
-    message: `Your order #${order.orderNumber} has been delivered. Thank you for choosing Print-N-Gift!`,
+    message: `Your order #${order.orderNumber} has been delivered. Thank you for choosing ${BRAND()}!`,
     type: 'ORDER_DELIVERED',
     order: order._id,
     orderNumber: order.orderNumber,

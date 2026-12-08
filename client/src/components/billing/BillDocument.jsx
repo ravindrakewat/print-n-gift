@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatDate } from '../../utils/format';
 import { billTitle, METHOD_LABEL, money as formatINR } from '../../utils/billing';
+import { brandOf } from '../../config/brand';
 
 /** Indian-style amount in words: "Twelve Thousand Five Hundred Rupees Only". */
 const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
@@ -30,7 +31,7 @@ const n2 = (v) => Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits
  * public bill link.
  */
 const BillDocument = ({ bill, pay = {}, qrUrl = '' }) => {
-  const s = bill.seller || {};
+  const s = { ...(bill.seller || {}), name: brandOf(bill.seller?.name) };
   const p = bill.partySnapshot || {};
   const cancelled = bill.status === 'CANCELLED';
   const showQr = qrUrl && pay.upiId && !cancelled && bill.balance > 0;

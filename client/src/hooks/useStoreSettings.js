@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import API from '../services/api';
+import { BRAND, brandOf, isRebranded } from '../config/brand';
 
 const DEFAULTS = {
-  storeName: 'Print-N-Gift',
+  storeName: BRAND,
   supportEmail: '',
   supportPhone: '',
   freeShippingThreshold: 999,
@@ -21,6 +22,8 @@ const load = () => {
     inflight = API.get('/settings/public')
       .then((res) => {
         cache = { ...DEFAULTS, ...(res.data?.data || {}) };
+        cache.storeName = brandOf(cache.storeName);
+        if (isRebranded) cache.legalBusinessName = BRAND;
         return cache;
       })
       .catch(() => DEFAULTS)

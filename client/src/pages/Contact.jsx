@@ -9,6 +9,7 @@ import { usePageTitle } from '../hooks/useCategories';
 import { whatsappLink } from '../utils/enquiry';
 import { trackContact } from '../utils/tracking';
 import { t } from '../i18n';
+import { BRAND, isRebranded } from '../config/brand';
 
 /** Every way to reach the team, biggest and fastest first. */
 const Contact = () => {
@@ -75,7 +76,7 @@ const Contact = () => {
         <section className="contact-visit" aria-labelledby="visit-title">
           <div className="contact-visit-info">
             <span className="eyebrow">{t('Visit our store')}</span>
-            <h2 id="visit-title">{s.legalBusinessName || s.storeName}</h2>
+            <h2 id="visit-title">{isRebranded ? BRAND : s.legalBusinessName || s.storeName}</h2>
             <p className="contact-visit-address">
               <MapPin size={20} aria-hidden="true" />
               <span>{s.businessAddress}</span>
