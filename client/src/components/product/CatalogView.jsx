@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { SlidersHorizontal, X, SearchX, Search } from 'lucide-react';
+import { SlidersHorizontal, X, SearchX, Search, ChevronDown, Star } from 'lucide-react';
 import { productService } from '../../services/productService';
 import { useCategories } from '../../hooks/useCategories';
+import { useReveal } from '../../hooks/useReveal';
 import ProductCard, { ProductCardSkeleton } from './ProductCard';
-import { Pagination, EmptyState, ErrorState, Modal, Field } from '../ui';
+import { Pagination, EmptyState, ErrorState } from '../ui';
 import { errorMessage, formatINR } from '../../utils/format';
-import { t } from '../../i18n';
+import { t, useT } from '../../i18n';
 
 const SORTS = [
   ['newest', 'Newest'],
@@ -22,59 +24,72 @@ const PRICE_RANGES = [
   ['1000', '2500', '₹1,000 – ₹2,500'],
   ['2500', '', 'Above ₹2,500'],
 ];
+const RATINGS = ['4', '3'];
+const EMPTY_FILTERS = { category: '', minPrice: '', maxPrice: '', minRating: '', featured: '' };
 
-/** Desktop sidebar: filters apply as soon as they are chosen. */
-const FilterSidebar = ({ filters, categories, fixedCategory, search, update }) => {
-  const navigate = useNavigate();
-  const [q, setQ] = useState(search);
-  const [min, setMin] = useState(filters.minPrice);
-  const [max, setMax] = useState(filters.maxPrice);
-  useEffect(() => setQ(search), [search]);
+/** One collapsible filter block. Native <details> keeps it keyboard and screen-reader friendly. */
+const FilterSection = ({ title, children, defaultOpen = true }) => (
+  <details className="filter-section" open={defaultOpen}>
+    <summary>
+      <span>{title}</span>
+      <ChevronDown size={16} aria-hidden="true" />
+    </summary>
+    <div className="filter-section-body">{children}</div>
+  </details>
+);
+
+/**
+ * The filter controls, shared by the desktop sidebar (applies at once) and the
+ * mobile drawer (edits a draft until "Show results").
+ */
+const FilterFields = ({ value, onChange, categories, instant }) => {
+  const [min, setMin] = useState(value.minPrice);
+  const [max, setMax] = useState(value.maxPrice);
   useEffect(() => {
-    setMin(filters.minPrice);
-    setMax(filters.maxPrice);
-  }, [filters.minPrice, filters.maxPrice]);
-  const rangeActive = (lo, hi) => filters.minPrice === lo && filters.maxPrice === hi;
+    setMin(value.minPrice);
+    setMax(value.maxPrice);
+  }, [value.minPrice, value.maxPrice]);
+
+  const rangeActive = (lo, hi) => value.minPrice === lo && value.maxPrice === hi;
+  const badRange = Boolean(min && max && Number(min) > Number(max));
+  const setPrice = (k, v) => (k === 'minPrice' ? setMin(v) : setMax(v));
+  // The drawer edits a draft, so typed prices go straight into it.
+  const typePrice = (k) => (e) => {
+    setPrice(k, e.target.value);
+    if (!instant) onChange({ [k]: e.target.value });
+  };
 
   return (
-    <aside className="catalog-sidebar" aria-label={t("Filters")}>
-      <form
-        role="search"
-        className="input-group"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (q.trim()) navigate(`/search?q=${encodeURIComponent(q.trim())}`);
-        }}
-      >
-        <Search size={16} aria-hidden="true" />
-        <input className="input input-sm" type="search" placeholder={t("Search products")} aria-label={t("Search products")} value={q} onChange={(e) => setQ(e.target.value)} />
-      </form>
-
-      {!fixedCategory && categories.length > 0 && (
-        <div className="filter-group">
-          <h2 className="filter-title">{t("Category")}</h2>
+    <>
+      {categories.length > 0 && (
+        <FilterSection title={t('Category')}>
           <ul className="filter-list">
             <li>
-              <button type="button" aria-pressed={!filters.category} onClick={() => update({ category: '' })}>
-                {t("All products")}
+              <button type="button" aria-pressed={!value.category} onClick={() => onChange({ category: '' })}>
+                {t('All products')}
               </button>
             </li>
             {categories.map((c) => (
               <li key={c._id}>
-                <button type="button" aria-pressed={filters.category === c.slug} onClick={() => update({ category: c.slug })}>
+                <button type="button" aria-pressed={value.category === c.slug} onClick={() => onChange({ category: c.slug })}>
                   {t(c.name)}
                 </button>
               </li>
             ))}
           </ul>
-        </div>
+        </FilterSection>
       )}
 
-      <div className="filter-group">
-        <h2 className="filter-title">{t("Starting price")}</h2>
+      <FilterSection title={t('Price')}>
         <div className="filter-chips">
           {PRICE_RANGES.map(([lo, hi, label]) => (
-            <button key={label} type="button" className="chip" aria-pressed={rangeActive(lo, hi)} onClick={() => (rangeActive(lo, hi) ? update({ minPrice: '', maxPrice: '' }) : update({ minPrice: lo, maxPrice: hi }))}>
+            <button
+              key={label}
+              type="button"
+              className="chip"
+              aria-pressed={rangeActive(lo, hi)}
+              onClick={() => (rangeActive(lo, hi) ? onChange({ minPrice: '', maxPrice: '' }) : onChange({ minPrice: lo, maxPrice: hi }))}
+            >
               {t(label)}
             </button>
           ))}
@@ -83,32 +98,151 @@ const FilterSidebar = ({ filters, categories, fixedCategory, search, update }) =
           className="filter-price"
           onSubmit={(e) => {
             e.preventDefault();
-            update({ minPrice: min, maxPrice: max });
+            if (!badRange) onChange({ minPrice: min, maxPrice: max });
           }}
         >
-          <input className="input input-sm" type="number" inputMode="numeric" min="0" placeholder={t("Min ₹")} aria-label={t("Minimum price")} value={min} onChange={(e) => setMin(e.target.value)} />
+          <input className="input input-sm" type="number" inputMode="numeric" min="0" placeholder={t('Min ₹')} aria-label={t('Minimum price')} value={min} onChange={typePrice('minPrice')} />
           <span aria-hidden="true">–</span>
-          <input className="input input-sm" type="number" inputMode="numeric" min="0" placeholder={t("Max ₹")} aria-label={t("Maximum price")} value={max} onChange={(e) => setMax(e.target.value)} />
-          <button type="submit" className="btn btn-sm" disabled={Boolean(min && max && Number(min) > Number(max))}>
-            {t("Go")}
-          </button>
+          <input className="input input-sm" type="number" inputMode="numeric" min="0" placeholder={t('Max ₹')} aria-label={t('Maximum price')} value={max} onChange={typePrice('maxPrice')} />
+          {instant && (
+            <button type="submit" className="btn btn-sm" disabled={badRange}>
+              {t('Go')}
+            </button>
+          )}
         </form>
-      </div>
+        {badRange && (
+          <p className="filter-error" role="alert">
+            {t('Minimum is above maximum')}
+          </p>
+        )}
+      </FilterSection>
 
-      <div className="filter-group">
+      <FilterSection title={t('Rating')} defaultOpen={Boolean(value.minRating)}>
+        <div className="filter-chips">
+          {RATINGS.map((r) => (
+            <button key={r} type="button" className="chip" aria-pressed={value.minRating === r} onClick={() => onChange({ minRating: value.minRating === r ? '' : r })}>
+              <Star size={13} fill="currentColor" strokeWidth={0} aria-hidden="true" /> {t('{n} & up', { n: r })}
+            </button>
+          ))}
+        </div>
+      </FilterSection>
+
+      <FilterSection title={t('Availability')}>
         <label className="check">
-          <input type="checkbox" checked={filters.featured === 'true'} onChange={(e) => update({ featured: e.target.checked ? 'true' : '' })} /> {t("Bestsellers only")}
+          <input type="checkbox" checked={value.featured === 'true'} onChange={(e) => onChange({ featured: e.target.checked ? 'true' : '' })} /> {t('Bestsellers only')}
         </label>
-      </div>
+      </FilterSection>
+    </>
+  );
+};
 
-      <div className="filter-help">
-        <strong>{t("Can’t find it?")}</strong>
-        <p>{t("We make custom pieces too. Tell us your idea and get a free mock-up.")}</p>
-        <Link to="/enquiry" className="btn btn-sm btn-primary">
-          {t("Request a custom order")}
-        </Link>
+const CustomHelp = () => (
+  <div className="filter-help">
+    <strong>{t('Can’t find it?')}</strong>
+    <p>{t('We make custom pieces too. Tell us your idea and get a free mock-up.')}</p>
+    <Link to="/enquiry" className="btn btn-sm btn-primary">
+      {t('Request a custom order')}
+    </Link>
+  </div>
+);
+
+/** Desktop sidebar: filters apply as soon as they are chosen. */
+const FilterSidebar = ({ filters, categories, search, update, activeCount, clearAll }) => {
+  const navigate = useNavigate();
+  const [q, setQ] = useState(search);
+  useEffect(() => setQ(search), [search]);
+
+  return (
+    <aside className="catalog-sidebar" aria-label={t('Filters')}>
+      <div className="filter-head">
+        <h2>{t('Filters')}</h2>
+        {activeCount > 0 && (
+          <button type="button" className="link-btn" onClick={clearAll}>
+            {t('Clear all')}
+          </button>
+        )}
       </div>
+      <form
+        role="search"
+        className="input-group filter-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (q.trim()) navigate(`/search?q=${encodeURIComponent(q.trim())}`);
+        }}
+      >
+        <Search size={16} aria-hidden="true" />
+        <input className="input input-sm" type="search" placeholder={t('Search products')} aria-label={t('Search products')} value={q} onChange={(e) => setQ(e.target.value)} />
+      </form>
+      <FilterFields value={filters} onChange={update} categories={categories} instant />
+      <CustomHelp />
     </aside>
+  );
+};
+
+/** Mobile / tablet filter panel that slides in from the side. */
+const FilterDrawer = ({ open, onClose, filters, categories, onApply }) => {
+  const [draft, setDraft] = useState(filters);
+  const panelRef = useRef(null);
+  useEffect(() => {
+    if (open) setDraft(filters);
+  }, [open, filters]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const previous = document.activeElement;
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const items = panelRef.current.querySelectorAll('button, [href], input, select, summary, [tabindex]:not([tabindex="-1"])');
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    setTimeout(() => panelRef.current?.querySelector('.filter-drawer-close')?.focus(), 30);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+      previous?.focus?.();
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+  const badRange = Boolean(draft.minPrice && draft.maxPrice && Number(draft.minPrice) > Number(draft.maxPrice));
+  const pick = ({ category, minPrice, maxPrice, minRating, featured }) => ({ category, minPrice, maxPrice, minRating, featured });
+
+  return createPortal(
+    <div className="filter-drawer-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={panelRef} className="filter-drawer" role="dialog" aria-modal="true" aria-labelledby="filter-drawer-title">
+        <div className="filter-drawer-head">
+          <h2 id="filter-drawer-title">{t('Filters')}</h2>
+          <button type="button" className="btn btn-ghost btn-icon btn-sm filter-drawer-close" onClick={onClose} aria-label={t('Close filters')}>
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="filter-drawer-body">
+          <FilterFields value={draft} onChange={(c) => setDraft((d) => ({ ...d, ...c }))} categories={categories} instant={false} />
+        </div>
+        <div className="filter-drawer-foot">
+          <button type="button" className="btn" onClick={() => onApply(EMPTY_FILTERS)}>
+            {t('Reset')}
+          </button>
+          <button type="button" className="btn btn-primary" disabled={badRange} onClick={() => onApply(pick(draft))}>
+            {t('Show results')}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
   );
 };
 
@@ -117,12 +251,16 @@ const FilterSidebar = ({ filters, categories, fixedCategory, search, update }) =
  * `fixedCategory` (slug) locks the category; `search` adds a text query.
  */
 const CatalogView = ({ fixedCategory = '', search = '' }) => {
+  useT();
   const [params, setParams] = useSearchParams();
   const { categories } = useCategories();
   const [data, setData] = useState({ products: [], pagination: { total: 0, page: 1, pages: 1 } });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const topRef = useRef(null);
+  const gridRef = useRef(null);
 
   const filters = useMemo(
     () => ({
@@ -156,205 +294,156 @@ const CatalogView = ({ fixedCategory = '', search = '' }) => {
     load();
   }, [load]);
 
+  const { products, pagination } = data;
+  useReveal(gridRef, [products, loading], { selector: ':scope > .pcard' });
+
   const update = (changes, { keepPage = false } = {}) => {
     const next = new URLSearchParams(params);
     Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
+    if (fixedCategory) next.delete('category');
     if (!keepPage) next.delete('page');
     setParams(next);
   };
 
   const goToPage = (page) => {
     update({ page: page > 1 ? String(page) : '' }, { keepPage: true });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Back to the top of the results (not the page), so the heading stays in view.
+    const top = topRef.current ? topRef.current.getBoundingClientRect().top + window.scrollY - 96 : 0;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   };
 
+  const categoryName = (slug) => {
+    const c = categories.find((x) => x.slug === slug);
+    return c ? t(c.name) : slug;
+  };
   const activeFilters = [
-    !fixedCategory && filters.category && {
-      key: 'category',
-      label: categories.find((c) => c.slug === filters.category)?.name || filters.category,
-    },
+    !fixedCategory && filters.category && { key: 'category', label: categoryName(filters.category) },
     (filters.minPrice || filters.maxPrice) && {
       key: 'price',
-      label: `${filters.minPrice ? formatINR(filters.minPrice) : '₹0'} – ${filters.maxPrice ? formatINR(filters.maxPrice) : 'any'}`,
+      label: `${filters.minPrice ? formatINR(filters.minPrice) : '₹0'} – ${filters.maxPrice ? formatINR(filters.maxPrice) : t('any')}`,
     },
-    filters.minRating && { key: 'minRating', label: `${filters.minRating}★ & up` },
-    filters.featured === 'true' && { key: 'featured', label: 'Bestsellers' },
+    filters.minRating && { key: 'minRating', label: t('{n} & up', { n: `${filters.minRating}★` }) },
+    filters.featured === 'true' && { key: 'featured', label: t('Bestsellers') },
   ].filter(Boolean);
 
   const clearFilter = (key) => (key === 'price' ? update({ minPrice: '', maxPrice: '' }) : update({ [key]: '' }));
-  const clearAll = () => update({ category: fixedCategory ? '' : '', minPrice: '', maxPrice: '', minRating: '', featured: '' });
+  const clearAll = () => update(EMPTY_FILTERS);
+  const sidebarCategories = fixedCategory ? [] : categories;
 
-  const { products, pagination } = data;
+  const total = pagination.total || 0;
+  const from = total ? (pagination.page - 1) * PAGE_SIZE + 1 : 0;
+  const to = Math.min(total, (pagination.page - 1) * PAGE_SIZE + products.length);
 
   return (
-    <div className="catalog-layout">
-      <FilterSidebar filters={filters} categories={categories} fixedCategory={fixedCategory} search={search} update={update} />
+    <div className="catalog-layout" ref={topRef}>
+      <FilterSidebar filters={filters} categories={sidebarCategories} search={search} update={update} activeCount={activeFilters.length} clearAll={clearAll} />
       <div className="catalog-main">
-      {!fixedCategory && categories.length > 0 && (
-        <div className="chip-row catalog-chips" role="group" aria-label={t("Categories")} style={{ marginBottom: 'var(--space-5)' }}>
-          <button type="button" className="chip" aria-pressed={!filters.category} onClick={() => update({ category: '' })}>
-            {t("All")}
-          </button>
-          {categories.map((c) => (
-            <button key={c._id} type="button" className="chip" aria-pressed={filters.category === c.slug} onClick={() => update({ category: c.slug })}>
-              {t(c.name)}
+        {!fixedCategory && categories.length > 0 && (
+          <div className="chip-row catalog-chips" role="group" aria-label={t('Categories')}>
+            <button type="button" className="chip" aria-pressed={!filters.category} onClick={() => update({ category: '' })}>
+              {t('All')}
             </button>
-          ))}
-        </div>
-      )}
-
-      <div className="catalog-toolbar">
-        <p className="muted text-sm" aria-live="polite">
-          {loading ? 'Loading…' : `${pagination.total || 0} ${pagination.total === 1 ? 'item' : 'items'}`}
-        </p>
-        <div className="row" style={{ gap: 'var(--space-2)' }}>
-          <button type="button" className="btn btn-sm catalog-filter-btn" onClick={() => setFiltersOpen(true)}>
-            <SlidersHorizontal size={15} /> Filters{activeFilters.length ? ` (${activeFilters.length})` : ''}
-          </button>
-          <label className="sr-only" htmlFor="catalog-sort">
-            {t("Sort by")}
-          </label>
-          <select id="catalog-sort" className="select input-sm" style={{ width: 'auto', borderRadius: 999 }} value={filters.sort} onChange={(e) => update({ sort: e.target.value === 'newest' ? '' : e.target.value })}>
-            {SORTS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {t(label)}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {activeFilters.length > 0 && (
-        <div className="row" style={{ flexWrap: 'wrap', gap: 'var(--space-2)', marginBottom: 'var(--space-5)' }}>
-          {activeFilters.map((f) => (
-            <button key={f.key} type="button" className="chip is-active" onClick={() => clearFilter(f.key)} aria-label={`Remove filter ${f.label}`}>
-              {f.label} <X size={14} />
-            </button>
-          ))}
-          <button type="button" className="btn btn-ghost btn-sm" onClick={clearAll}>
-            {t("Clear all")}
-          </button>
-        </div>
-      )}
-
-      {error ? (
-        <ErrorState message={error} onRetry={load} />
-      ) : loading ? (
-        <div className="product-grid" aria-busy="true">
-          {Array.from({ length: 8 }, (_, i) => (
-            <ProductCardSkeleton key={i} />
-          ))}
-        </div>
-      ) : products.length === 0 ? (
-        <EmptyState
-          icon={SearchX}
-          title={search ? `No results for “${search}”` : 'Nothing here yet'}
-          message={activeFilters.length ? 'Try removing a filter or two.' : 'Try another search, or send us an enquiry for something custom.'}
-          action={
-            activeFilters.length ? (
-              <button type="button" className="btn btn-primary" onClick={clearAll}>
-                {t("Clear filters")}
+            {categories.map((c) => (
+              <button key={c._id} type="button" className="chip" aria-pressed={filters.category === c.slug} onClick={() => update({ category: c.slug })}>
+                {t(c.name)}
               </button>
-            ) : (
-              <Link to="/shop" className="btn btn-primary">
-                {t("Browse all products")}
-              </Link>
-            )
-          }
-        />
-      ) : (
-        <>
-          <div className="product-grid">
-            {products.map((p, i) => (
-              <ProductCard key={p._id} product={p} priority={i < 4} />
             ))}
           </div>
-          <Pagination page={pagination.page} pages={pagination.pages} onChange={goToPage} />
-        </>
-      )}
+        )}
+
+        <div className="catalog-toolbar">
+          <p className="catalog-count" aria-live="polite">
+            {loading ? (
+              <span className="skeleton catalog-count-skeleton" aria-label={t('Loading…')} />
+            ) : total > PAGE_SIZE ? (
+              t('Showing {from}–{to} of {total} products', { from, to, total })
+            ) : (
+              t(total === 1 ? '{total} product' : '{total} products', { total })
+            )}
+          </p>
+          <div className="catalog-tools">
+            <button type="button" className="btn btn-sm catalog-filter-btn" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+              <SlidersHorizontal size={15} aria-hidden="true" /> {t('Filters')}
+              {activeFilters.length > 0 && <span className="catalog-filter-count">{activeFilters.length}</span>}
+            </button>
+            <label className="catalog-sort">
+              <span className="catalog-sort-label">{t('Sort by')}</span>
+              <select className="select input-sm" value={filters.sort} onChange={(e) => update({ sort: e.target.value === 'newest' ? '' : e.target.value })}>
+                {SORTS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {t(label)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        {activeFilters.length > 0 && (
+          <div className="active-filters" role="group" aria-label={t('Active filters')}>
+            {activeFilters.map((f) => (
+              <button key={f.key} type="button" className="active-filter" onClick={() => clearFilter(f.key)} aria-label={t('Remove filter {label}', { label: f.label })}>
+                {f.label} <X size={13} aria-hidden="true" />
+              </button>
+            ))}
+            <button type="button" className="link-btn" onClick={clearAll}>
+              {t('Clear all')}
+            </button>
+          </div>
+        )}
+
+        {error ? (
+          <ErrorState message={error} onRetry={load} />
+        ) : loading ? (
+          <div className="product-grid" aria-busy="true">
+            {Array.from({ length: 8 }, (_, i) => (
+              <ProductCardSkeleton key={i} />
+            ))}
+          </div>
+        ) : products.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title={search ? t('No results for “{q}”', { q: search }) : t('No products found')}
+            message={activeFilters.length ? t('Try removing a filter or two.') : t('Try another search, or send us an enquiry for something custom.')}
+            action={
+              activeFilters.length ? (
+                <button type="button" className="btn btn-primary" onClick={clearAll}>
+                  {t('Clear filters')}
+                </button>
+              ) : search ? (
+                <Link to="/shop" className="btn btn-primary">
+                  {t('Browse all products')}
+                </Link>
+              ) : (
+                <Link to="/enquiry" className="btn btn-primary">
+                  {t('Request a custom order')}
+                </Link>
+              )
+            }
+          />
+        ) : (
+          <>
+            <div className="product-grid" ref={gridRef}>
+              {products.map((p, i) => (
+                <ProductCard key={p._id} product={p} priority={i < 4} />
+              ))}
+            </div>
+            <Pagination page={pagination.page} pages={pagination.pages} onChange={goToPage} />
+          </>
+        )}
       </div>
 
-      <FilterDialog
+      <FilterDrawer
         open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
+        onClose={closeFilters}
         filters={filters}
-        categories={fixedCategory ? [] : categories}
+        categories={sidebarCategories}
         onApply={(f) => {
           update(f);
           setFiltersOpen(false);
         }}
       />
     </div>
-  );
-};
-
-const FilterDialog = ({ open, onClose, filters, categories, onApply }) => {
-  const [draft, setDraft] = useState(filters);
-  useEffect(() => {
-    if (open) setDraft(filters);
-  }, [open, filters]);
-  const set = (k) => (e) => setDraft((d) => ({ ...d, [k]: e.target.type === 'checkbox' ? (e.target.checked ? 'true' : '') : e.target.value }));
-  const priceError = draft.minPrice && draft.maxPrice && Number(draft.minPrice) > Number(draft.maxPrice) ? 'Minimum is above maximum' : '';
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={t("Filters")}
-      footer={
-        <>
-          <button type="button" className="btn" onClick={() => onApply({ category: '', minPrice: '', maxPrice: '', minRating: '', featured: '' })}>
-            {t("Reset")}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={Boolean(priceError)}
-            onClick={() => onApply({ category: draft.category, minPrice: draft.minPrice, maxPrice: draft.maxPrice, minRating: draft.minRating, featured: draft.featured })}
-          >
-            {t("Show results")}
-          </button>
-        </>
-      }
-    >
-      <div className="stack" style={{ '--stack': 'var(--space-5)' }}>
-        {categories.length > 0 && (
-          <Field label={t("Category")}>
-            <select className="select" value={draft.category} onChange={set('category')}>
-              <option value="">{t("All categories")}</option>
-              {categories.map((c) => (
-                <option key={c._id} value={c.slug}>
-                  {t(c.name)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="field-label" style={{ marginBottom: 6 }}>
-            {t("Price (₹)")}
-          </legend>
-          <div className="form-grid">
-            <Field label={t("Minimum")} error={priceError}>
-              <input className="input" type="number" inputMode="numeric" min="0" value={draft.minPrice} onChange={set('minPrice')} placeholder="0" />
-            </Field>
-            <Field label={t("Maximum")}>
-              <input className="input" type="number" inputMode="numeric" min="0" value={draft.maxPrice} onChange={set('maxPrice')} placeholder={t("Any")} />
-            </Field>
-          </div>
-        </fieldset>
-        <Field label={t("Rating")}>
-          <select className="select" value={draft.minRating} onChange={set('minRating')}>
-            <option value="">{t("Any rating")}</option>
-            <option value="4">4★ and up</option>
-            <option value="3">3★ and up</option>
-          </select>
-        </Field>
-        <label className="check">
-          <input type="checkbox" checked={draft.featured === 'true'} onChange={set('featured')} /> {t("Bestsellers only")}
-        </label>
-      </div>
-    </Modal>
   );
 };
 

@@ -8,6 +8,7 @@ import ProtectedRoute from './components/common/ProtectedRoute';
 import Toast from './components/common/Toast';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import WhatsAppButton from './components/common/WhatsAppButton';
+import ScrollUI from './components/common/ScrollUI';
 import Tracking from './components/common/Tracking';
 import { QuickEnquiryProvider } from './components/enquiry/QuickEnquiry';
 import { LanguageProvider, useT, t } from './i18n';
@@ -97,10 +98,14 @@ function CustomerLayout({ children }) {
       <Header />
       <main id="main" tabIndex={-1} style={{ flex: 1, outline: 'none' }}>
         {/* Keyed by path so an error on one page doesn't stick after navigating away. */}
-        <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
+        <ErrorBoundary key={location.pathname}>
+          {/* Keyed wrapper: each page fades in once on arrival. */}
+          <div className="page-fade">{children}</div>
+        </ErrorBoundary>
       </main>
       <Footer />
       <WhatsAppButton />
+      <ScrollUI />
     </div>
   );
 }

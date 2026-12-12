@@ -13,7 +13,8 @@ import { BRAND } from '../../config/brand';
 
 const CountBadge = ({ count, label }) =>
   count > 0 ? (
-    <span className="icon-badge" aria-label={`${count} ${label}`}>
+    // Keyed by the count so the small "pop" replays whenever it changes.
+    <span key={count} className="icon-badge" aria-label={`${count} ${label}`}>
       {count > 99 ? '99+' : count}
     </span>
   ) : null;

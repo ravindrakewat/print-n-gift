@@ -49,7 +49,7 @@ const ProductCard = ({ product, priority = false }) => {
   };
 
   return (
-    <article className="pcard">
+    <article className={`pcard ${soldOut ? 'is-soldout' : ''}`}>
       <div className="pcard-media">
         <img
           className="main-img"
@@ -64,7 +64,7 @@ const ProductCard = ({ product, priority = false }) => {
         />
         {altImage && <img className="alt-img" src={altImage} alt="" loading="lazy" decoding="async" width="600" height="600" onError={(e) => e.currentTarget.remove()} />}
         <div className="pcard-badges">
-          {off >= 5 && <span className="badge badge-emerald">{off}% off</span>}
+          {off >= 5 && <span className="badge pcard-off">{t('{off}% off', { off })}</span>}
           {product.isFeatured && <span className="badge badge-gold">{t("Bestseller")}</span>}
           {lowStock && <span className="badge badge-warning">{t("Only a few left")}</span>}
         </div>
@@ -78,11 +78,11 @@ const ProductCard = ({ product, priority = false }) => {
         aria-pressed={liked}
         aria-label={liked ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
       >
-        <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
+        <Heart size={18} fill={liked ? 'currentColor' : 'none'} aria-hidden="true" />
       </button>
 
       <div className="pcard-body">
-        {product.category?.name && <span className="pcard-category">{product.category.name}</span>}
+        {product.category?.name && <span className="pcard-category">{t(product.category.name)}</span>}
         <h3 className="pcard-title">
           <Link to={href}>{t(product.name)}</Link>
         </h3>

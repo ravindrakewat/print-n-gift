@@ -243,6 +243,18 @@ const g = {
   Worker: 'कारीगर',
   'All workers': 'सभी कारीगर',
   'Work given to you or your team. Open a job to update progress and add photos.': 'आपको या आपकी टीम को दिया गया काम। काम खोलकर प्रगति लिखें और फ़ोटो लगाएँ।',
+  // Shop listing
+  Availability: 'उपलब्धता',
+  '{n} & up': '{n} और ऊपर',
+  'Close filters': 'फ़िल्टर बंद करें',
+  'Showing {from}–{to} of {total} products': '{total} में से {from}–{to} प्रोडक्ट',
+  '{total} product': '{total} प्रोडक्ट',
+  '{total} products': '{total} प्रोडक्ट',
+  'Active filters': 'लगे हुए फ़िल्टर',
+  'Remove filter {label}': 'फ़िल्टर हटाएँ: {label}',
+  'No results for “{q}”': '“{q}” के लिए कुछ नहीं मिला',
+  'Back to top': 'ऊपर जाएँ',
+  any: 'कोई भी',
 };
 
 export default g;
