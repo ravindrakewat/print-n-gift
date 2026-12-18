@@ -1,13 +1,14 @@
 import api from './api';
-import { getAttribution, track } from '../utils/tracking';
+import { getAttribution, trackLead } from '../utils/tracking';
 
 /**
  * Send a customisation / quote request. Works for guests and signed-in customers. The ad or
- * campaign that brought the visitor is attached automatically, and Meta receives a Lead event.
+ * campaign that brought the visitor is attached automatically. Meta receives a Lead event only
+ * after the server has accepted the enquiry (a failed request throws before it), once per enquiry.
  */
 export const createEnquiry = async (payload) => {
   const res = (await api.post('/enquiries', { attribution: getAttribution(), ...payload })).data;
-  track('Lead', { content_name: payload.source === 'QUICK' ? 'Quick enquiry' : 'Enquiry', currency: 'INR', value: 0 });
+  trackLead(res?.data?.enquiryNumber, payload.source || 'enquiry');
   return res;
 };
 

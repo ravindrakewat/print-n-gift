@@ -34,6 +34,9 @@ const load = () => {
   return inflight;
 };
 
+/** The same settings as a promise (falls back to defaults if the request fails). */
+export const loadStoreSettings = () => load();
+
 /** Public store settings (shipping thresholds, contact info), fetched once per session. */
 export const useStoreSettings = () => {
   const [settings, setSettings] = useState(cache || DEFAULTS);

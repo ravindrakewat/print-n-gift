@@ -64,19 +64,21 @@ const getPublicProductsCatalog = async (queryParams = {}) => {
   const [productsRaw, total] = await Promise.all([
     // Aggregation so inline images are replaced by short stubs on the database server
     // (see utils/mediaQuery.js). Cards show at most two images (primary + hover).
+    // Photos are shrunk to stubs BEFORE sorting: sorting the full documents (with inline photos)
+    // passes the database's 32 MB sort limit once there are ~50 products, and later pages fail.
     Product.aggregate([
       { $match: filter },
-      { $sort: { ...sort, _id: -1 } },
-      { $skip: skip },
-      { $limit: limit },
       {
         $project: {
           name: 1, slug: 1, shortDescription: 1, sellingPrice: 1, priceUnit: 1, mrp: 1, category: 1, averageRating: 1, reviewCount: 1,
-          stockQuantity: 1, lowStockThreshold: 1, trackInventory: 1, isFeatured: 1, updatedAt: 1,
+          stockQuantity: 1, lowStockThreshold: 1, trackInventory: 1, isFeatured: 1, updatedAt: 1, createdAt: 1,
           thumbnail: stub('$thumbnail'),
           images: stubImages(2),
         },
       },
+      { $sort: { ...sort, _id: -1 } },
+      { $skip: skip },
+      { $limit: limit },
     ]).then((docs) => Product.populate(docs, { path: 'category', select: 'name slug' })),
     Product.countDocuments(filter),
   ]);

@@ -196,11 +196,9 @@ const getAdminProducts = async (req, res, next) => {
       ],
     };
     const [products, total] = await Promise.all([
+      // Shrink photos before sorting (see productService: full documents pass the 32 MB sort limit).
       Product.aggregate([
         { $match: filter },
-        { $sort: { ...sort, _id: 1 } },
-        { $skip: skip },
-        { $limit: limit },
         {
           $project: {
             name: 1, slug: 1, sku: 1, category: 1, mrp: 1, sellingPrice: 1, priceUnit: 1, stockQuantity: 1, lowStockThreshold: 1,
@@ -209,6 +207,9 @@ const getAdminProducts = async (req, res, next) => {
             images: { $cond: [{ $eq: ['$isActive', true] }, stubImages(1), []] },
           },
         },
+        { $sort: { ...sort, _id: 1 } },
+        { $skip: skip },
+        { $limit: limit },
         { $lookup: { from: 'categories', localField: 'category', foreignField: '_id', as: 'category', pipeline: [{ $project: { name: 1, slug: 1 } }] } },
         { $set: { category: { $ifNull: [{ $first: '$category' }, null] } } },
       ]),
@@ -252,12 +253,14 @@ const getAdminInventory = async (req, res, next) => {
     const filter = conditions.length ? { $and: conditions } : {};
 
     const [inventory, total] = await Promise.all([
-      Product.find(filter)
-        .select('name sku thumbnail stockQuantity lowStockThreshold trackInventory sellingPrice isActive')
-        .sort({ stockQuantity: 1, name: 1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
+      // Same fields as before; picked before the sort so the photo galleries are not sorted along.
+      Product.aggregate([
+        { $match: filter },
+        { $project: { name: 1, sku: 1, thumbnail: 1, stockQuantity: 1, lowStockThreshold: 1, trackInventory: 1, sellingPrice: 1, isActive: 1 } },
+        { $sort: { stockQuantity: 1, name: 1, _id: 1 } },
+        { $skip: skip },
+        { $limit: limit },
+      ]),
       Product.countDocuments(filter),
     ]);
 
