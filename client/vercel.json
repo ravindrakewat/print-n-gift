@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/api/media/:path*",
-      "destination": "https://print-n-gift-api.onrender.com/api/media/:path*"
+      "destination": "https://print-n-gift-api-u82j.onrender.com/api/media/:path*"
     },
     {
       "source": "/api/:path*",
-      "destination": "https://print-n-gift-api.onrender.com/api/:path*"
+      "destination": "https://print-n-gift-api-u82j.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
