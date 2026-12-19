@@ -255,6 +255,8 @@ const g = {
   'No results for “{q}”': '“{q}” के लिए कुछ नहीं मिला',
   'Back to top': 'ऊपर जाएँ',
   any: 'कोई भी',
+  'Delete this product?': 'यह प्रोडक्ट हटाएँ?',
+  'will be removed permanently, with its reviews. Old orders, bills and enquiries keep their copy. To only take it off the store, use Hide instead.': 'हमेशा के लिए हट जाएगा, इसके रिव्यू भी। पुराने ऑर्डर, बिल और पूछताछ में इसकी कॉपी रहेगी। सिर्फ़ स्टोर से छुपाना हो तो Hide दबाएँ।',
 };
 
 export default g;

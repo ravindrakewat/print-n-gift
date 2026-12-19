@@ -271,3 +271,37 @@ describe('Product management', () => {
     assert.equal(bad.status, 400);
   });
 });
+
+describe('Delete a product (owner only)', () => {
+  test('removes the product, its reviews and cart/wishlist entries; old orders keep their copy', async () => {
+    const { Product, Review, Cart, Wishlist, Order } = require('../src/models');
+    const product = await h.createProduct({ name: 'Delete Me Mug' });
+    const ctx = await h.customerWithCart({ product });
+    const res = await h.api('POST', '/api/orders', { token: ctx.token, body: { addressId: ctx.address._id, paymentMethod: 'COD' } });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    await h.addToCart(ctx.token, product._id);
+    await Wishlist.create({ user: ctx.user._id, products: [product._id] });
+    await Review.create({ product: product._id, user: ctx.user._id, name: 'A', rating: 5, comment: 'Nice' });
+
+    const staff = await h.createUser({ role: 'staff' });
+    const denied = await h.api('DELETE', `/api/products/${product._id}`, { token: staff.token });
+    assert.equal(denied.status, 403);
+    assert.ok(await Product.exists({ _id: product._id }), 'staff cannot delete');
+
+    const del = await h.api('DELETE', `/api/products/${product._id}`, { token: admin.token });
+    assert.equal(del.status, 200, JSON.stringify(del.body));
+    assert.equal(await Product.exists({ _id: product._id }), null);
+    assert.equal(await Review.countDocuments({ product: product._id }), 0);
+    assert.equal(await Cart.countDocuments({ 'items.product': product._id }), 0);
+    assert.equal(await Wishlist.countDocuments({ products: product._id }), 0);
+    const order = await Order.findOne({ orderNumber: res.body.data.orderNumber }).lean();
+    assert.equal(order.items[0].name, 'Delete Me Mug');
+    const view = await h.api('GET', `/api/orders/${res.body.data.orderNumber}`, { token: ctx.token });
+    assert.equal(view.status, 200, JSON.stringify(view.body));
+    const cart = await h.api('GET', '/api/cart', { token: ctx.token });
+    assert.equal(cart.status, 200);
+
+    const again = await h.api('DELETE', `/api/products/${product._id}`, { token: admin.token });
+    assert.equal(again.status, 404);
+  });
+});

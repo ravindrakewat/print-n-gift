@@ -41,7 +41,8 @@ router.get('/:slug', setCacheHeaders(300), getProductBySlug);
 // Admin-Only Product Management Routes
 router.post('/', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, validateProductCreate, createProduct);
 router.patch('/:id', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, validateObjectId('id'), validateProductUpdate, updateProduct);
-router.delete('/:id', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, validateObjectId('id'), deleteProduct);
+// Deleting is permanent, so only the owner can do it (staff can still hide a product).
+router.delete('/:id', protect, authorizeRoles('admin'), preventCache, validateObjectId('id'), deleteProduct);
 router.patch('/:id/status', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, validateObjectId('id'), toggleProductStatus);
 router.patch('/:id/inventory', protect, authorizeRoles('admin', 'staff'), allow('catalog'), preventCache, validateObjectId('id'), validateInventoryUpdate, updateInventory);
 

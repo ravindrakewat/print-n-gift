@@ -49,10 +49,10 @@ const updateProduct = async (req, res, next) => {
   }
 };
 
-// Admin soft-delete product
+// Admin: delete a product permanently (owner only)
 const deleteProduct = async (req, res, next) => {
   try {
-    const result = await productService.softDeleteProduct(req.params.id);
+    const result = await productService.deleteProduct(req.params.id);
     return sendSuccess(res, 200, result.message);
   } catch (error) {
     next(error);

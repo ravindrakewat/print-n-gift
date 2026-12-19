@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { Product, Category } = require('../models');
+const { Product, Category, Review, Cart, Wishlist } = require('../models');
 const ApiError = require('../utils/ApiError');
 const { stub, stubImages, stubStrings } = require('../utils/mediaQuery');
 
@@ -240,14 +240,23 @@ const updateProduct = async (id, updateData) => {
   return product;
 };
 
-const softDeleteProduct = async (id) => {
-  const product = await Product.findById(id);
+/**
+ * Delete a product for good, with its reviews, and take it out of every cart and wishlist.
+ * Orders, bills, invoices and enquiries keep their own copy of the name and price, so they
+ * still show correctly. (To only take a product off the store, use the status toggle.)
+ */
+const deleteProduct = async (id) => {
+  const product = await Product.findById(id).select('name').lean();
   if (!product) {
     throw new ApiError(404, 'Product not found');
   }
-  product.isActive = false;
-  await product.save();
-  return { message: `Product '${product.name}' archived (soft-deleted) successfully` };
+  await Promise.all([
+    Review.deleteMany({ product: id }),
+    Cart.updateMany({ 'items.product': id }, { $pull: { items: { product: id } } }),
+    Wishlist.updateMany({ products: id }, { $pull: { products: id } }),
+  ]);
+  await Product.deleteOne({ _id: id });
+  return { message: `Product '${product.name}' deleted` };
 };
 
 const toggleProductStatus = async (id, isActive) => {
@@ -299,7 +308,7 @@ module.exports = {
   getProductById: getPublicProductBySlug,
   createProduct,
   updateProduct,
-  softDeleteProduct,
+  deleteProduct,
   toggleProductStatus,
   updateProductInventory,
   getLowStockProductsAdmin,

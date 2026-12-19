@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Pencil, Eye, EyeOff, ExternalLink } from 'lucide-react';
+import { Plus, Pencil, Eye, EyeOff, ExternalLink, Trash2 } from 'lucide-react';
 import adminService from '../../services/adminService';
 import { productService } from '../../services/productService';
 import { useCategories } from '../../hooks/useCategories';
 import { PageHeader, Toolbar, SearchBox, FilterSelect, DataTable, useAdminList, useToast } from '../../components/admin/AdminUI';
-import { StatusBadge } from '../../components/ui';
+import { StatusBadge, ConfirmDialog } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
+import { isOwner } from '../../utils/permissions';
 import { errorMessage, formatINR } from '../../utils/format';
 import { t } from '../../i18n';
 
@@ -15,6 +17,10 @@ const AdminProducts = () => {
   const { categories } = useCategories();
   const [busyId, setBusyId] = useState('');
   const [toast, toastNode] = useToast();
+  const { user } = useAuth();
+  const canDelete = isOwner(user);
+  const [deleting, setDeleting] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const toggle = async (p) => {
     setBusyId(p._id);
@@ -26,6 +32,23 @@ const AdminProducts = () => {
       toast(errorMessage(err), 'error');
     } finally {
       setBusyId('');
+    }
+  };
+
+  const remove = async () => {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    try {
+      await productService.deleteProduct(deleting._id);
+      toast(`${deleting.name} deleted`);
+      setDeleting(null);
+      // Last row on a later page gone: step back a page instead of showing an empty one.
+      if ((list.rows || []).length === 1 && Number(query.page) > 1) set({ page: Number(query.page) - 1 });
+      else await list.reload();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -130,10 +153,25 @@ const AdminProducts = () => {
                     <ExternalLink size={16} />
                   </a>
                 )}
+                {canDelete && (
+                  <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => setDeleting(p)} aria-label={`Delete ${p.name}`} title={t("Delete")}>
+                    <Trash2 size={16} />
+                  </button>
+                )}
               </div>
             ),
           },
         ]}
+      />
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        title={t("Delete this product?")}
+        message={deleting ? `"${deleting.name}" ${t("will be removed permanently, with its reviews. Old orders, bills and enquiries keep their copy. To only take it off the store, use Hide instead.")}` : ''}
+        confirmLabel={t("Delete")}
+        tone="danger"
+        busy={deleteBusy}
+        onConfirm={remove}
+        onCancel={() => !deleteBusy && setDeleting(null)}
       />
       {toastNode}
     </>
